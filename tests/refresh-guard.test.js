@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createRefreshGuard} from '../src/refresh-guard.js';
+test('finishing an older save cannot mark a newer edit clean',async()=>{const g=createRefreshGuard({settle:async()=>{},load:async()=>[]});const first=g.change('a'),second=g.change('a');g.saved('a',first);assert.equal(g.dirty,true);await assert.rejects(g.refresh(),/Unsaved edits/);g.saved('a',second);assert.deepEqual(await g.refresh(),[]);});
+test('discard waits for queued writes and failed refresh preserves the draft',async()=>{let settled=false;const g=createRefreshGuard({settle:async()=>{settled=true;},load:async()=>{assert.equal(settled,true);throw new Error('offline');}});g.change('a');await assert.rejects(g.refresh({discard:true}),/offline/);assert.equal(g.dirty,true);});
+test('explicit successful discard clears dirty tracking without inventing a save',async()=>{const rows=[{id:'stored'}],g=createRefreshGuard({settle:async()=>{},load:async()=>rows});g.change('a');assert.equal(await g.refresh({discard:true}),rows);assert.equal(g.dirty,false);});
+test('an edit made while a refresh is loading is preserved even after discard was confirmed',async()=>{let release;const load=new Promise(r=>{release=r;});const g=createRefreshGuard({settle:async()=>{},load:()=>load});g.change('old');const refresh=g.refresh({discard:true});await Promise.resolve();g.change('new');release([]);await assert.rejects(refresh,/Unsaved|new edit/i);assert.equal(g.dirty,true);});

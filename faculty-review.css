@@ -1,0 +1,14 @@
+:root{font-family:system-ui,sans-serif;color:#263a32;background:#f6f7f2;font-size:16px;line-height:1.5;color-scheme:light}
+*{box-sizing:border-box}body{margin:0}main{max-width:960px;margin:0 auto;padding:2rem clamp(1rem,4vw,3.5rem) 4rem}
+h1,h2,h3,p{margin:0 0 .65rem}h1,h2{font-family:Georgia,serif;line-height:1.13;font-weight:normal}h1{font-size:clamp(2.2rem,6vw,3.2rem)}h2{font-size:1.85rem}h3{font-size:1.06rem}
+header{padding:1rem 0 1.25rem;border-bottom:1px solid #ced7cd}header p,section>p{max-width:70ch}
+nav,.actions,.tools{display:flex;flex-wrap:wrap;align-items:center;gap:.55rem}.tools{margin-top:1rem;gap:.65rem 1.2rem}
+a{color:#295944;text-underline-offset:3px}button,select,textarea,input{font:inherit;color:inherit}button,select,textarea{border:1px solid #9cafa3;border-radius:.4rem;background:white;padding:.5rem .75rem}button{cursor:pointer}
+button.primary,button[aria-current="page"]{background:#28533f;border-color:#28533f;color:white}button:focus-visible,a:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #a64f32;outline-offset:3px}
+nav{margin:1.2rem 0}section,.comparison{background:#fffefa;border:1px solid #cfd8cd;border-radius:.7rem;padding:clamp(1rem,3vw,1.65rem);margin:1rem 0}
+audio{display:block;width:100%;max-width:32rem;margin:1rem 0}details{margin:.75rem 0}summary{cursor:pointer;color:#28533f}
+label{display:block;font-weight:600;margin:.8rem 0 .2rem}select,textarea{display:block;width:100%;max-width:46rem}textarea{resize:vertical}small,.fine{color:#526259}
+.actions{margin-top:1rem}.comparison{background:#f0f5ed}.transcript p{margin:.55rem 0}.transcript li{margin-bottom:1rem}blockquote{margin:.5rem 0;padding-left:.8rem;border-left:2px solid #86a38b}
+#msg{min-height:1.5em;font-weight:600}.progress{font-size:.92rem;margin-top:.8rem}.fileinput{max-width:100%}.notice{color:#774522}.decision{font-weight:650}.toolbar{margin-top:1.2rem}
+@media(max-width:520px){main{padding-top:1rem}button{min-height:44px}nav{gap:.4rem}nav button{padding:.4rem .65rem}}
+@media print{nav,.tools,.actions,.toolbar,.fileinput,#msg{display:none}main{padding:0}body,section{background:white}section{border:0;padding:0}audio{display:none}}
