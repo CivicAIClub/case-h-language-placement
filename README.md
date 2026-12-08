@@ -9,7 +9,7 @@ Pablo Montoro Alonso in the World Languages Department at Pomfret School is the 
 | **Client** | Pablo Montoro Alonso, World Languages Department, Pomfret School |
 | **Developers** | Angie Huang, Martin Ma, Ryker Reissner, Keke Li (lead developer), Luke Ryan (vice president) |
 | **Club lead** | Cayden Auyang |
-| **Status** | First meeting held October 21, 2026. Waiting on the department's materials. |
+| **Status** | Prototype built for faculty and IT review (December 7, 2026). Department calibration (Spanish 4 vs. 5, honors) and school IT sign-off are pending before any student pilot. |
 
 ## The problem
 
@@ -30,7 +30,9 @@ Support spoken Spanish placement while keeping the final placement decision with
 
 ## Stack
 
-_Not decided._ The recording method and whether AI is used are still open. Both require approval from the school's IT office because the students are under 18. Record approved decisions here and in `.cursor/rules/case-h-language-placement.mdc`.
+_Production stack pending IT approval._ The school's recording storage, authentication, and whether live AI is used still require approval from Pomfret's IT office because incoming students are under 18 (see [`IT_PRIVACY_AND_AI_PROPOSAL.md`](IT_PRIVACY_AND_AI_PROPOSAL.md)). Record approved production decisions here and in `.cursor/rules/case-h-language-placement.mdc`.
+
+The **Habla prototype** in this repository uses plain HTML, CSS, browser ES modules, and a zero-dependency Node.js (`>= 22`) loopback server with optional on-device `whisper-cli` transcription. It uses **invented prompts and fictional learners only** and makes zero external AI API requests.
 
 ## Student data and AI
 
@@ -38,20 +40,83 @@ This repository is public, and the students taking this test are under 18.
 
 - Any AI must run through an account the school owns and approves, never a club member's personal key.
 - The Gemini API's own terms rule out apps used by people under 18, so it isn't an option.
-- Never record or store real students' voices or answers in this repo. Build and test with made-up answers only.
+- Never record or store real students' voices, real student submissions, or real Pomfret placement test items in this repo. Build and test with invented content only.
 - Placement decisions stay with the World Languages Department.
+
+## Setup from a fresh clone
+
+### Prerequisites
+
+- **Node.js 22 or newer** (`node --version`). There are no third-party npm packages to install.
+- *(Optional, local speech transcription only)* `whisper-cli` (from `whisper.cpp`) and a local Whisper model file (such as `ggml-base.bin`) stored in gitignored `local-data/models/`. Without them, the student interview still records audio/video and runs the authored sequence.
+
+### Environment variables
+
+No API keys are needed. Optional local settings are listed in [`.env.example`](.env.example):
+
+- `PORT` — loopback server port (default `4371`)
+- `HABLA_WHISPER_MODEL` — path to an optional local Whisper model (default `local-data/models/ggml-base.bin`)
+- `HABLA_WHISPER_BIN` — path or command name for `whisper-cli` (default `whisper-cli`)
+
+### Run locally
+
+```sh
+npm start
+```
+
+Open:
+
+- `http://127.0.0.1:4371/` — Student placement interview
+- `http://127.0.0.1:4371/studio` — Faculty review studio, invitations, placement guide, and evaluation lab
+- `http://127.0.0.1:4371/faculty-review.html` — Six fictional faculty calibration cases (also available offline in `exports/pablo-placement-review.html`)
+
+Local recordings and demonstration sessions are written to gitignored `local-data/` and stay on your computer.
+
+### Test and evaluate
+
+```sh
+npm test
+npm run evaluate
+```
+
+`npm test` runs the full Node test suite (including temporary loopback server tests). `npm run evaluate` runs the 22 invented synthetic placement benchmarks (`suite 1.2.0`).
+
+### Build browser-only demo or offline faculty packet
+
+```sh
+# Build a static browser-only bundle (zero server uploads, connect-src 'none') into an empty folder
+node scripts/build-public.mjs /tmp/case-h-public-demo
+
+# Rebuild the self-contained offline faculty review HTML packet
+node scripts/build-faculty-packet.mjs
+```
 
 ## Repository layout
 
 ```
 case-h-language-placement/
-├── README.md              ← this file; keep it the source of truth for setup
-├── .cursor/rules/         ← committed Cursor rules (workflow + project context)
-├── .github/               ← pull request template, CODEOWNERS
+├── README.md                      ← setup, scope, and privacy boundaries
+├── PRODUCT.md                     ← prototype behavior, recovery, and evaluation boundaries
+├── DESIGN.md                      ← visual design system
+├── DEMO_SCRIPT.md                 ← walkthrough script for faculty demos
+├── VERIFICATION.md                ← dated test and verification log
+├── IT_PRIVACY_AND_AI_PROPOSAL.md  ← one-page Pomfret IT and Admin review brief
+├── .env.example                   ← optional local server / offline Whisper variables
+├── package.json                   ← npm scripts (Node >= 22, zero dependencies)
+├── index.html, styles.css, student.css
+├── faculty-review.html, faculty-review.css
+├── server.mjs, local-store.mjs, recording-store.mjs, offline-speech.mjs
+├── src/                           ← browser ES modules (interview, audio, recovery, review, criteria)
+├── assets/                        ← original invented Spanish prompt and sample MP3s
+├── exports/                       ← generated offline faculty calibration packet (synthetic cases)
+├── scripts/                       ← benchmark CLI, static public builder, audio/packet generators
+├── tests/                         ← Node automated test suite
+├── .cursor/rules/                 ← committed Cursor rules (workflow + project context)
+├── .github/                       ← pull request template, CODEOWNERS
 └── .gitignore
 ```
 
-Add code at the repo root (no `projects/` folder). When you add a real setup, write a "Setup from a fresh clone" section here: install, env vars (with a `.env.example`), run, build.
+Add code at the repo root (no `projects/` folder). Keep `README.md` accurate when setup changes.
 
 ## Working on this repo
 
@@ -63,7 +128,7 @@ Add code at the repo root (no `projects/` folder). When you add a real setup, wr
 
 ## Definition of done (Phase 1)
 
-To be written once the department's materials arrive.
+Pending department calibration (Spanish 4 vs. 5, honors at levels 2–4, intake coursework wording) and Pomfret IT sign-off on authentication, under-18 recording consent, school-owned storage/retention, and approved speech/AI routing.
 
 ## Contributors
 

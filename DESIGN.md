@@ -1,0 +1,11 @@
+# Visual design
+
+The student site at the main address uses the Pomfret World Languages wordmark, plum actions, a lavender conversation stage and a warm sun avatar for Sol. A four-step progress indicator stays visible from welcome to finish. Student controls present one task at a time. Playback always follows an explicit action. The faculty studio at `/studio` retains the original design described below.
+
+Operate mode. A quiet language department studio: warm ivory canvas, deep forest navigation, rust red actions, white work surfaces, restrained olive status accents. Comfortable in a daylight faculty office. Editorial Georgia headings paired with humanist system body typography; no remote font requests. Clear ruled rows rather than a dashboard of metric cards.
+
+Desktop: narrow dark left navigation, generous page title, two-column review/work area. Landing: a large pale-blue conversation preview with abstract geometric voice avatar, alongside a readable learner list. Student: the character and Spanish question take the stage, response controls below, transcript in a side rail. Teacher: queue on the left, evidence and explicit human decision on the right. Mobile collapses to one column and a compact top navigation.
+
+Accent #9e3e2c; forest #203c34; background #f7f5ef; ink #253d36; muted #607169; line #d9ddd4; blue #e4eef0. Typography 15–16px body, 38–48px titles, 28–38px Spanish prompts. Rounded corners 12px on major work surfaces, no nested cards. Consistent authored SVG line icons. All interaction statuses, local saving and simulated-vs-practice modes are legible without color. Reduced motion disables voice animation.
+
+October 30 expansion: preserve this visual system. Prior coursework appears in setup and as an editable teacher review section; a placement guide supplies the dated qualitative reference. Review uses section jumps and separate conversation, written work, context, criteria and decision sections. Proposed and saved decisions remain visually distinct. The queue has search/filter and an explicit refresh. Reading/writing uses a passage and response layout that stacks on phones. Shared local saving and absence of school authentication are stated near the queue and setup.
