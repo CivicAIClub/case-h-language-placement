@@ -1,5 +1,5 @@
 ---
-description: "Project context for Case H: Language Placement (client, team, first-meeting decisions, and open decisions)"
+description: "Project context for Case H: Language Placement (client, team, decisions, the Habla prototype and open decisions)"
 alwaysApply: true
 ---
 
@@ -9,11 +9,15 @@ alwaysApply: true
 - **Pablo Montoro Alonso**, World Languages Department, Pomfret School.
 
 ## Team
-- Developers: **Angie Huang, Martin Ma, Ryker Reissner, Keke Li (lead developer), Luke Ryan (vice president)**.
+- Case Lead: **Keke Li**.
+- Developers: **Angie Huang, Martin Ma, Ryker Reissner, Keke Li, Luke Ryan (vice president)**.
 - Club lead: Cayden Auyang.
 
 ## Status
-- First meeting held October 21, 2026. Waiting on the department's materials.
+- First meeting held October 21, 2026.
+- Department materials received: Pablo's placement guidance (October 29), the course syllabi, and confirmation that incoming students have Pomfret accounts before they take the test (November 5).
+- The Habla prototype was merged on December 8, 2026 (pull request #4). It uses invented content only.
+- Waiting on: Pablo's review of the six practice interviews, his answers on Spanish 4 vs. 5, honors at levels 2 to 4 and asking about previous classes, and school IT sign-off.
 
 ## Problem
 - Incoming students take an at-home placement test. Some use translators or AI. Mr. Montoro Alonso wants placement to happen as a spoken conversation.
@@ -26,16 +30,22 @@ alwaysApply: true
 - About 30 to 40 incoming students will use the process each year, over the summer.
 - Placement covers Spanish 1 through Advanced Spanish Literature and Culture, including honors courses.
 
+## Prototype (Habla)
+- Student interview at `/`, faculty studio at `/studio`, six practice interviews at `/faculty-review.html`. Run with `npm start`, test with `npm test` and `npm run evaluate`. See `README.md`.
+- Plain HTML, CSS and browser ES modules with a zero-dependency Node 22 server that only listens on 127.0.0.1. Speech recognition is optional and runs on the computer with `whisper-cli`. No outside AI service is called.
+- `PRODUCT.md` describes behavior, `DEMO_SCRIPT.md` the walkthrough for Pablo, `VERIFICATION.md` the test log.
+
 ## Open decisions
-- The stack is not decided. The recording method and whether AI is used are still open. Both require approval from the school's IT office because the students are under 18.
+- The production setup is not decided: sign-in, where recordings are stored and for how long, family consent, and whether any AI is used. All need approval from the school's IT office because the students are under 18. The questions are in `IT_PRIVACY_AND_AI_PROPOSAL.md`.
+- Department questions still open: what separates Spanish 4 from Spanish 5, what makes a student honors at levels 2 to 4, and whether students report previous Spanish classes at the start.
 - Record approved decisions in `README.md` and in this rule.
 
 ## Definition of done (Phase 1)
-To be written once the department's materials arrive.
+To be written once Pablo has reviewed the practice interviews and IT has signed off. See `README.md`.
 
 ## Guidance for the first build
 - Students are under 18. Any AI must run through an account the school owns and approves, never a club member's personal key.
 - The Gemini API's own terms rule out apps used by people under 18, so it isn't an option.
-- Never record or store real students' voices or answers in this repo. Use made-up answers only.
+- Never record or store real students' voices or answers in this repo, and never add real Pomfret placement test items. Use made-up content only.
 - Placement decisions stay with the department.
 - Add a `.env.example` the moment any credential or ID is needed.
