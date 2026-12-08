@@ -7,7 +7,8 @@ Pablo Montoro Alonso in the World Languages Department at Pomfret School is the 
 | | |
 |---|---|
 | **Client** | Pablo Montoro Alonso, World Languages Department, Pomfret School |
-| **Developers** | Angie Huang, Martin Ma, Ryker Reissner, Keke Li (lead developer), Luke Ryan (vice president) |
+| **Case Lead** | Keke Li |
+| **Developers** | Angie Huang, Martin Ma, Ryker Reissner, Keke Li, Luke Ryan (vice president) |
 | **Club lead** | Cayden Auyang |
 | **Status** | Prototype built for faculty and IT review (December 7, 2026). Department calibration (Spanish 4 vs. 5, honors) and school IT sign-off are pending before any student pilot. |
 
