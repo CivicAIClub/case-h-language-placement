@@ -7,15 +7,15 @@ This project supports spoken Spanish placement for incoming Pomfret students for
 ## Project rules and open decisions
 
 - Read `README.md`, `PRODUCT.md` and `.cursor/rules/case-h-language-placement.mdc` before working here.
-- Status: the first meeting was held October 21, 2026, and the department's materials have arrived. The Habla prototype was merged on December 8, 2026 (pull request #4). It is waiting on Pablo's review of the six practice interviews, his answers on Spanish 4 vs. 5 and honors, and school IT sign-off.
+- Status: the first meeting was held October 21, 2026, and the department's materials have arrived. The Habla prototype was merged on December 8, 2026 (pull request #4). It is waiting on Pablo's review of the six practice interviews, his answers on Spanish 4 vs. 5 and honors, and two setup steps from the IT office.
 - Use conversation only, with no written test. The planned tool records each conversation and suggests a level. A Spanish teacher reviews every recording and makes the placement decision; decisions stay with the department.
 - Keep results in one place other Spanish teachers can open. Plan for about 30 to 40 incoming students each summer, covering Spanish 1 through Advanced Spanish Literature and Culture, including honors courses.
-- The prototype uses plain HTML, CSS and browser ES modules with a zero-dependency Node 22 server on 127.0.0.1, and optional on-device `whisper-cli`. The production setup (sign-in, recording storage, consent and whether any AI is used) needs school IT approval because students are under 18; the questions are in `IT_PRIVACY_AND_AI_PROPOSAL.md`. Record approved decisions in the README and project rule.
+- The prototype uses plain HTML, CSS and browser ES modules with a zero-dependency Node 22 server on 127.0.0.1, and optional on-device `whisper-cli`. The pilot decisions are made and listed in `IT_PRIVACY_AND_AI_PROPOSAL.md`: Pomfret Google sign-in, recordings only in a Pomfret-owned Shared Drive and deleted after fall add/drop, and no student audio or video sent to an outside AI company. Only two things need the IT office: allowing Pomfret sign-in for the app, and the Shared Drive. Record any change to these decisions in that file, the README and the project rule.
 - Any AI must use an account the school owns and approves, never a club member's personal key. The project rule excludes Gemini API because its terms rule out apps used by people under 18.
 - This repo is public. Never record or store real students' voices or answers here, and never add real Pomfret placement test items. Build and test with made-up content only.
 - Add `.env.example` as soon as a credential or ID is needed. Never commit API keys, tokens or `.env` files. Real values belong in a gitignored `.env`; every environment variable needs a placeholder in `.env.example`. If a developer pastes a real credential into a file, stop and tell them.
 - Add code at the repo root, with no `projects/` folder. Keep the README's "Setup from a fresh clone" section current when setup changes. Run `npm test` and `npm run evaluate` before opening a pull request.
-- Write the Phase 1 definition of done once Pablo has reviewed the practice interviews and IT has signed off.
+- Write the Phase 1 definition of done once Pablo has reviewed the practice interviews.
 
 ## Working with student developers
 

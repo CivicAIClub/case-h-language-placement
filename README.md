@@ -10,7 +10,7 @@ Pablo Montoro Alonso in the World Languages Department at Pomfret School is the 
 | **Case Lead** | Keke Li |
 | **Developers** | Angie Huang, Martin Ma, Ryker Reissner, Keke Li, Luke Ryan (vice president) |
 | **Club lead** | Cayden Auyang |
-| **Status** | Prototype built for faculty and IT review (December 7, 2026). Department calibration (Spanish 4 vs. 5, honors) and school IT sign-off are pending before any student pilot. |
+| **Status** | Prototype built for faculty and IT review (December 7, 2026). Before a student pilot: department calibration (Spanish 4 vs. 5, honors), and two setup steps from the IT office (Pomfret sign-in for the app and a Shared Drive for recordings). |
 
 ## The problem
 
@@ -31,7 +31,7 @@ Support spoken Spanish placement while keeping the final placement decision with
 
 ## Stack
 
-_Production stack pending IT approval._ The school's recording storage, authentication, and whether live AI is used still require approval from Pomfret's IT office because incoming students are under 18 (see [`IT_PRIVACY_AND_AI_PROPOSAL.md`](IT_PRIVACY_AND_AI_PROPOSAL.md)). Record approved production decisions here and in `.cursor/rules/case-h-language-placement.mdc`.
+_Pilot decisions are made._ Students sign in with Pomfret Google accounts, recordings go only to a Pomfret-owned Shared Drive and are deleted after fall add/drop, and no student audio or video goes to an outside AI company. The full list, and the two things the IT office has to set up, are in [`IT_PRIVACY_AND_AI_PROPOSAL.md`](IT_PRIVACY_AND_AI_PROPOSAL.md). Record any change to these decisions there and in `.cursor/rules/case-h-language-placement.mdc`.
 
 The **Habla prototype** in this repository uses plain HTML, CSS, browser ES modules, and a zero-dependency Node.js (`>= 22`) loopback server with optional on-device `whisper-cli` transcription. It uses **invented prompts and fictional learners only** and makes zero external AI API requests.
 
@@ -101,7 +101,7 @@ case-h-language-placement/
 ├── DESIGN.md                      ← visual design system
 ├── DEMO_SCRIPT.md                 ← walkthrough script for faculty demos
 ├── VERIFICATION.md                ← dated test and verification log
-├── IT_PRIVACY_AND_AI_PROPOSAL.md  ← one-page Pomfret IT and Admin review brief
+├── IT_PRIVACY_AND_AI_PROPOSAL.md  ← pilot decisions and the two requests for the IT office
 ├── .env.example                   ← optional local server / offline Whisper variables
 ├── package.json                   ← npm scripts (Node >= 22, zero dependencies)
 ├── index.html, styles.css, student.css
@@ -129,7 +129,7 @@ Add code at the repo root (no `projects/` folder). Keep `README.md` accurate whe
 
 ## Definition of done (Phase 1)
 
-Pending department calibration (Spanish 4 vs. 5, honors at levels 2–4, intake coursework wording) and Pomfret IT sign-off on authentication, under-18 recording consent, school-owned storage/retention, and approved speech/AI routing.
+Pending department calibration (Spanish 4 vs. 5, honors at levels 2–4, intake coursework wording) and the two IT setup steps in `IT_PRIVACY_AND_AI_PROPOSAL.md` (Pomfret sign-in for the app and a Shared Drive for recordings).
 
 ## Contributors
 

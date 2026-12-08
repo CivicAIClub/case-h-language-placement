@@ -17,7 +17,7 @@ alwaysApply: true
 - First meeting held October 21, 2026.
 - Department materials received: Pablo's placement guidance (October 29), the course syllabi, and confirmation that incoming students have Pomfret accounts before they take the test (November 5).
 - The Habla prototype was merged on December 8, 2026 (pull request #4). It uses invented content only.
-- Waiting on: Pablo's review of the six practice interviews, his answers on Spanish 4 vs. 5, honors at levels 2 to 4 and asking about previous classes, and school IT sign-off.
+- Waiting on: Pablo's review of the six practice interviews, his answers on Spanish 4 vs. 5, honors at levels 2 to 4 and asking about previous classes, and two setup steps from the IT office.
 
 ## Problem
 - Incoming students take an at-home placement test. Some use translators or AI. Mr. Montoro Alonso wants placement to happen as a spoken conversation.
@@ -36,12 +36,14 @@ alwaysApply: true
 - `PRODUCT.md` describes behavior, `DEMO_SCRIPT.md` the walkthrough for Pablo, `VERIFICATION.md` the test log.
 
 ## Open decisions
-- The production setup is not decided: sign-in, where recordings are stored and for how long, family consent, and whether any AI is used. All need approval from the school's IT office because the students are under 18. The questions are in `IT_PRIVACY_AND_AI_PROPOSAL.md`.
+- Pilot decisions are made and listed in `IT_PRIVACY_AND_AI_PROPOSAL.md`: Pomfret Google sign-in, audio and video with a notice the student agrees to, recordings only in a Pomfret-owned Shared Drive and deleted after fall add/drop, no eye tracking, and no student audio or video sent to an outside AI company.
+- Only two things need the IT office: allowing Pomfret sign-in for the app, and the Shared Drive for recordings.
+- Pablo and Ms. Nongera-Nickerson approve the recording notice in the email that sends the test.
 - Department questions still open: what separates Spanish 4 from Spanish 5, what makes a student honors at levels 2 to 4, and whether students report previous Spanish classes at the start.
 - Record approved decisions in `README.md` and in this rule.
 
 ## Definition of done (Phase 1)
-To be written once Pablo has reviewed the practice interviews and IT has signed off. See `README.md`.
+To be written once Pablo has reviewed the practice interviews. See `README.md`.
 
 ## Guidance for the first build
 - Students are under 18. Any AI must run through an account the school owns and approves, never a club member's personal key.
