@@ -1,36 +1,45 @@
-# Pomfret Spanish Placement (Case H) — IT Privacy, Storage & AI Review Brief
+# Case H: Spanish placement pilot plan and what we need from IT
 
-**Prepared by:** Civic AI Club (World Languages Placement Team) · **Date:** December 7, 2026  
-**Faculty Client:** Dr. Pablo Montoro Alonso (Chair, World Languages Department)  
-**Purpose:** Obtain Pomfret School IT and Administration guidance before building any hosted student recording, storage, or AI analysis components for incoming under-18 students.
+**Prepared by:** Civic AI Club (Case H team) · **Updated:** December 8, 2026
+**Faculty client:** Dr. Pablo Montoro Alonso (Chair, World Languages Department)
+**Purpose:** Tell the IT office how the summer pilot will work, and list the two things only IT can set up. Everything else below is already decided. If any of it is a problem, tell us and we will change it.
 
 ---
 
-## 1. Operational Scope
+## 1. What the pilot is
 
-- **Who:** Approximately **30–40 incoming students per summer** (students who report no prior Spanish go directly into Spanish 1 without taking the interview).
-- **Identity & Trigger:** Confirmed by Ms. Nongera-Nickerson (Nov 5, 2026): incoming students already have **Pomfret Google accounts** and receive the placement link only after completing Sundial registration forms.
-- **Activity:** One browser-based, **3–4 minute spoken Spanish conversation** (audio + video) with an on-screen guide (*Sol*), including short listening passages and neutral *"I don't know / haven't learned this yet"* choices. No eye tracking or lockdown software is planned.
-- **Human-in-the-Loop Guarantee:** Every final course placement is made by a World Languages teacher after watching the recording alongside the student's prior coursework/transcript. The tool never assigns a course automatically.
+- **Who:** About 30 to 40 incoming students each summer. Students who report no Spanish go straight into Spanish 1 and do not take it.
+- **How they get it:** Incoming students already have Pomfret Google accounts and receive the placement link only after finishing their Sundial registration forms (Ms. Nongera-Nickerson, November 5, 2026).
+- **What they do:** One 3 to 4 minute spoken Spanish conversation in the browser with an on-screen guide (*Sol*), including short listening passages. A student can always answer "I don't know" or "I haven't learned this yet".
+- **Who decides:** A Spanish teacher watches every recording, weighs it against the student's earlier courses, and makes the placement. The tool only suggests a level.
 
-## 2. Current Prototype Boundary (What Exists Today)
+## 2. What exists today
 
-- All development and demos use **100% invented prompts, fictional learners, and consenting adult speakers**. No real student records, voices, or real placement test items exist in any public repository or demo deployment.
-- A public review demo (`https://pomfret-spanish-placement-demo.vercel.app/`) uses **zero server uploads** (`connect-src 'none'`); any practice clip stays solely inside the visitor's own browser.
-- Local testing on a single Mac uses an on-device Whisper speech model (`ggml-base.bin`) with zero external API traffic.
+- A working prototype that uses only invented questions and fictional learners. No real student records, voices or real placement test questions are in the public repository or the demo.
+- A public demo (`https://pomfret-spanish-placement-demo.vercel.app/`) that uploads nothing. A practice recording stays inside the visitor's own browser.
 
-## 3. Architectural Decisions Requiring IT & Admin Sign-Off
+## 3. What we have decided
 
-| Area | Recommended School-Owned Approach | Decision Needed from IT / Admin |
-|---|---|---|
-| **1. Authentication & Access** | Pomfret Google Workspace SSO (`@pomfret.org`). Students can open and submit only their own attempt; only allowlisted World Languages faculty can view recordings and placement records. | Confirm Google Workspace OAuth client setup and whether the Sundial form can link to a Pomfret-authenticated URL. |
-| **2. Under-18 Video/Audio Recording** | Explicit recording disclosure & consent step at start of interview; clear notice to families in the summer Sundial email; no biometric gaze/eye tracking. | Confirm required family/student consent language and whether audio-only fallback is required for students without a working camera. |
-| **3. Media Storage & Retention** | Store completed recordings (~15–40 MB per 4-minute session; ~1.5 GB total per summer cohort) inside a **Pomfret-owned Google Workspace Shared Drive** or school-owned encrypted cloud bucket—never a student club member's personal account. | Approve storage location and retention schedule (e.g., auto-delete raw recordings after fall add/drop closes, keeping only faculty placement records). |
-| **4. Speech-to-Text & Adaptive AI** | Club policy excludes consumer Gemini API due to under-18 terms. Proposed options (in order of privacy): **(A) Self-hosted/school-hosted open-weight Whisper** for STT + scripted or school-hosted LLM; **(B) School-owned enterprise AI/STT agreement** with zero-data-retention (ZDR) and no training on student audio; **(C) No live AI in Phase 1** (recorded conversation + faculty review first, AI added later). | Approve Option A, B, or C, and identify the school-owned account/vendor permitted for under-18 educational audio if AI is used. |
-| **5. Public Code Boundary** | Application source code stays open in `CivicAIClub/case-h-language-placement` using **invented placeholder prompts only**. Real Pomfret prompts, recordings, credentials, and student submissions remain strictly inside Pomfret-controlled configuration/storage. | Confirm this separation meets Pomfret information-security standards. |
+| Area | Decision |
+|---|---|
+| **Sign-in** | Students and teachers sign in with their Pomfret Google accounts. A student can open and submit only their own attempt. Only the Spanish teachers Pablo names can open recordings and placements. |
+| **Recording** | Audio and video. Before recording starts, the student reads a plain notice saying the conversation is recorded and that Pomfret Spanish teachers will watch it, and agrees to it. A student without a working camera can record audio only. |
+| **No eye tracking, no lockdown software** | Neither is used. |
+| **Storage** | Recordings are saved only to a Pomfret-owned Google Shared Drive that the World Languages Department manages. Nothing is saved to a club member's account, the public repository or the demo site. A summer's recordings come to roughly 1.5 GB. |
+| **Deletion** | Recordings are deleted once the fall add/drop period ends. The department keeps the teacher's placement decision and notes. |
+| **AI** | The pilot sends no student audio or video to any outside AI company. If speech recognition is used, it runs on the student's own computer, and the level suggestion comes from fixed rules based on Pablo's placement guidance. The Gemini API is excluded because its terms do not allow apps used by people under 18. |
+| **Public code** | The code stays public with invented questions only. The real questions, the recordings and any credentials stay inside Pomfret's Google Workspace. |
+| **Notice to families** | The email that sends the test will say the conversation is recorded. We will draft that wording, and Pablo and Ms. Nongera-Nickerson approve it before it goes out. |
 
-## 4. Proposed Phased Rollout
+## 4. What we need from IT
 
-1. **Now (Zero Student Data):** Faculty calibration with Pablo using the 6 fictional review cases; finalize Spanish 4 vs. 5 and honors placement criteria.
-2. **Phase 1 (IT-Approved Summer Pilot):** Pomfret SSO + Sundial link + recorded spoken interview saved to school-owned storage + shared faculty review queue (with or without approved STT/AI per Decision #4 above).
-3. **Validation Gate:** Faculty review 100% of recordings and compare any software suggestion against teacher placements before relying on automated suggestions.
+1. **Allow Pomfret Google sign-in for the app.** Google blocks school accounts marked as under 18 from signing in to an app the Workspace administrator has not configured. When the app is ready we will send its client ID so it can be marked as trusted in the Admin console.
+2. **A Shared Drive for the recordings.** Either create a Shared Drive for the World Languages Department with Pablo as manager, or confirm that Pablo can create it himself. We will send the exact setup the app uses to save into it along with the sign-in request.
+
+A later request, outside the pilot: if the department wants an AI model to read the transcripts, that needs an AI account the school owns. We will raise it separately if it comes to that.
+
+## 5. Rollout
+
+1. **Now, with no student data:** Pablo reviews six fictional practice interviews so the suggested levels can be checked against his judgment.
+2. **Summer pilot:** Pomfret sign-in, the Sundial link, the recorded conversation saved to the Shared Drive, and a review list the Spanish teachers share.
+3. **Check before trusting the suggestion:** teachers review every recording, and the suggested levels are compared against their placements before anyone relies on them.
