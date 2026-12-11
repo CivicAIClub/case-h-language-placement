@@ -16,21 +16,31 @@ import {recordingReviewStatus} from './oral-review.js';
 import {intakeView, skillReview, offeringReview, clipReviewControls} from './placement-view.js';
 
 import {createListeningPlayer} from './listening-player.js';
-import {listeningAudioUrl,listeningConditions,readyForListeningReply} from './listening.js';
+import {LISTENING_ACTIVITIES,listeningAudioUrl,listeningConditions,readyForListeningReply} from './listening.js';
 import {learnerListening,facultyListening,listeningGuide,gardenVoiceComparison,playbackLabel} from './listening-view.js';
 import {startAnswerCapture,transcribeAnswer} from './answer-capture.js';
 import {unavailableSpeech} from './spoken-evidence.js';
 import {spokenReview} from './spoken-view.js';
 import {buildInterviewArchive,canExportInterview} from './interview-export.js';
-import {studentShell,studentProgress,studentWelcome,studentDeviceCheck,studentConversation,updateStudentConversation,studentComplete,studentRecovery,studentInvitationUnavailable} from './student-view.js';
-import {STUDENT_ENTRY,STUDENT_ATTEMPT_KEY,isStudentId,referenceFor,studentRecoveryNeeded,toggleStudentTranscript} from './student-attempt.js';
-import {createMicMeter,solAudioUrl} from './student-audio.js';
+import {studentShell,studentProgress,studentWelcome,updateGuidePicker,studentDeviceCheck,studentConversation,updateStudentConversation,studentSaving,studentComplete,studentRecovery,studentInvitationUnavailable} from './student-view.js';
+import {STUDENT_ENTRY,STUDENT_ATTEMPT_KEY,isStudentId,referenceFor,studentRecoveryNeeded,studentQuestionKey,toggleStudentTranscript} from './student-attempt.js';
+import {createMicMeter,createGuideAudio} from './student-audio.js';
+import {GUIDE_CHOICE_KEY,callBeats,chosenGuideId,createCallPacer,createGuideMounts,restingGuideState,studentGuide,studentGuideId} from './student-call.js';
+import {guideClip} from './guides/guide.js';
 
-const listeningPlayer=createListeningPlayer();
-const solPlayer=createListeningPlayer();
-const micMeter=createMicMeter();
 const query=new URLSearchParams(location.search);
 const studentSite=!['/studio','/studio/'].includes(location.pathname) && !['studio','listening','huerto'].includes(query.get('view'));
+// The student site reuses one audio element for the guide's lines and one for the passages,
+// so the guide can ask each question out loud after the Start conversation tap.
+const guideAudio=studentSite?createGuideAudio():null, passageAudio=studentSite?createGuideAudio():null;
+const listeningPlayer=createListeningPlayer(passageAudio?.createAudio);
+const solPlayer=createListeningPlayer(guideAudio?.createAudio);
+// Live guides in the page (welcome, device check, the call, the finish screen, the studio).
+const guideMounts=createGuideMounts();
+const callPacer=createCallPacer();
+// While set, the call's guide is in a moment of its own (a kind smile, a thinking beat).
+let guideCue=null;
+const micMeter=createMicMeter();
 const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const icons={
@@ -80,6 +90,7 @@ if(studentSite){
   document.addEventListener('keydown',()=>{delete page.dataset.pressInput;},true);
 }
 state.invitationId=studentSite && query.has('invitation') ? query.get('invitation') : null;
+state.guideId=studentGuideId((()=>{try{return sessionStorage.getItem(GUIDE_CHOICE_KEY);}catch{return null;}})());
 state.studentConsent=false;
 const confirmedSessions=new Map();
 let saveTail=Promise.resolve();
@@ -109,9 +120,9 @@ function sessionLabel(s){
   if(s.conditions?.entry===STUDENT_ENTRY)return 'Student placement';
   return s.mode==='demo'?'Guided demonstration':'Local practice';
 }
-// Slot for the animated conversation guide. The guide artwork mounts into [data-guide-slot];
-// until it does, the frame shows the guide's name in the serif.
-function avatar(size='large'){return `<div class="guide-slot guide-slot--${size}" data-guide-slot data-guide="sol" data-guide-state="${state.speaking?'speaking':'idle'}" role="img" aria-label="Sol, the conversation guide"><span class="guide-slot-name" aria-hidden="true">Guide</span></div>`;}
+// The studio's conversation guide. Sol's live artwork mounts into [data-guide-slot] after each
+// render (see createGuideMounts); the guide talks while the studio reads a question aloud.
+function avatar(size='large'){return `<div class="guide-slot guide-slot--${size}" data-guide-slot data-guide="sol" data-guide-state="${state.speaking?'speaking':'idle'}"></div>`;}
 function navButton(route,name){return `<button class="nav-item ${state.route===route?'active':''}" data-action="nav" aria-label="${esc(name)}" data-route="${route}" ${state.route===route?'aria-current="page"':''}><span>${name}</span>${route==='review'?`<span class="nav-count">${state.sessions.length}</span>`:''}</button>`;}
 // Top of every page: a thin crimson band, then the school's name in the serif and the department beside it.
 function pageHeader(aside=''){return `<div class="pf-band" aria-hidden="true"></div><header class="pf-header studio-header"><a class="pf-wordmark" href="/studio" data-action="nav" data-route="overview"><span class="pf-wordmark-name">Pomfret</span><span class="pf-wordmark-unit">World Languages · Spanish Placement</span></a>${aside}</header>`;}
@@ -124,13 +135,15 @@ function shell(content){
     if(changed){
       document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
       $('.placement-progress ol').innerHTML=studentProgress(state.route,icon);
+      if(state.route!=='conversation'){callPacer.cancel();guideCue=null;}
     }
     const focused=document.activeElement;
     if(state.route!=='conversation' || changed)host.innerHTML=content;
+    guideMounts.sync();
     let nextQuestion=false;
     if(state.route==='conversation'){
       const playing=state.current.currentPrompt.listening?listeningPlayer.active:solPlayer.active;
-      nextQuestion=updateStudentConversation($('.student-interview'),state,{icon,minsec,playing});
+      nextQuestion=updateStudentConversation($('.student-interview'),state,{icon,minsec,playing,guideState:syncCallGuide(),chosen:chosenGuideId(state)});
       updateRecordingStatus();
     }
     const video=$('#camera-preview');
@@ -154,20 +167,55 @@ function shell(content){
   if(student){
     $('#app').innerHTML=`<div class="student-preview">${pageHeader(state.standaloneEntry?'':'<button class="button secondary" data-action="nav" data-route="overview">Exit student preview</button>')}<main id="main" tabindex="-1">${state.storageWarning||state.recordingWarning?`<div role="status" class="notice warn">${esc([state.storageWarning,state.recordingWarning].filter(Boolean).join(' '))}</div>`:''}${content}</main><footer class="pf-footer page-footer"><span>Built by the Civic AI Club</span></footer></div>`;
   } else $('#app').innerHTML=`${pageHeader(`<span class="pf-header-aside demo-tag">${publicDemo?'Public demo · fictional learners':'Local prototype · invented learners'}</span>`)}<div class="studio-frame"><aside class="sidebar pf-on-dark"><span class="sidebar-title">Placement studio</span><nav aria-label="Main navigation">${navButton('overview','Studio')}${navButton('setup','Conversation')}${navButton('review','Teacher review')}${navButton('guide','Placement guide')}${navButton('evaluation','Evaluation lab')}</nav><div class="sidebar-bottom">${navButton('about','About this prototype')}<div class="local-note"><span>${publicDemo?'Saved in this browser':'Saved on this computer'}<small>${publicDemo?'Public practice demo':'Local prototype · API later'}</small></span></div></div></aside><div class="workspace"><main id="main" tabindex="-1">${state.storageWarning||state.recordingWarning?`<div class="notice warn" role="status"><span>${esc([state.storageWarning,state.recordingWarning].filter(Boolean).join(' '))}</span></div>`:''}${content}</main><footer class="pf-footer page-footer"><span>Built by the Civic AI Club</span><span>Final placement belongs to the teacher.</span></footer></div></div>`;
+  guideMounts.sync();
   if(media.stream){const video=$('#camera-preview');if(video){video.srcObject=media.stream;video.play().catch(()=>{});}}
+}
+// ---- The student's call with the guide ----
+function callGuide(){return guideMounts.get($('.call-guide'));}
+// Puts the call's guide in the state that fits what is happening, unless it is in a moment
+// of its own (asking a question, a kind smile, a thinking beat). Returns the state shown.
+function syncCallGuide(){
+  const guide=callGuide();
+  if(solPlayer.active)return 'speaking';
+  if(guideCue)return guide?.state||guideCue;
+  const target=restingGuideState({passagePlaying:listeningPlayer.active,busy:Boolean(state.replying||state.speechRequest)});
+  if(guide&&guide.state!==target)guide.setState(target);
+  return target;
+}
+function stopCallBeats(){callPacer.cancel();guideCue=null;}
+// The guide asks the current question out loud by itself: right after Start conversation, and
+// after each answer following a short beat. It never repeats a question the student has heard,
+// and never plays over an answer. A browser that keeps the sound off leaves the Play button.
+function askAloud({first=false,unfamiliar=false}={}){
+  stopCallBeats();
+  if(!state.studentSite||state.route!=='conversation'||!state.current?.currentPrompt||state.current.complete)return;
+  const key=studentQuestionKey(state.current);
+  guideCue='beat';
+  callPacer.start(callBeats({first,unfamiliar}),{
+    onState:name=>{const guide=callGuide();if(guide&&!solPlayer.active)guide.setState(name);render();},
+    onAsk:()=>{
+      guideCue=null;
+      const session=state.current,prompt=session?.currentPrompt;
+      const ready=state.route==='conversation'&&prompt&&studentQuestionKey(session)===key&&!state.answerCapture&&!state.busy&&!state.finishing&&!state.pausing&&!solPlayer.active&&!listeningPlayer.active;
+      if(ready&&prompt.listening&&prompt.listeningSupport.starts===0)handleListening('play-listening',{auto:true});
+      else if(ready&&!prompt.listening&&!state.conditions.localAudioPlayed)playStudentQuestion({auto:true});
+      else render();
+    }
+  });
+  render();
 }
 function render(){
   if(state.route!=='review'&&objectUrl){URL.revokeObjectURL(objectUrl);objectUrl=null;}
   if(state.studentSite){
     let content;
     switch(state.route){
-      case 'setup': case 'resume': content=studentDeviceCheck(state,icon,state.route==='resume');break;
-      case 'conversation': if(state.lastStudentRoute!=='conversation')content=studentConversation(publicDemo);break;
-      case 'saving': content='<section class="student-result" role="status"><h1>Saving your conversation</h1><p class="student-lead">Recording has stopped. Keep this page open while your answers and recording are saved.</p></section>';break;
-      case 'complete': content=studentComplete(state,icon,!state.storageWarning && confirmedSessions.get(state.current.id)?.complete,studentRecoveryNeeded(state.current,state.recoveries.find(d=>d.id===state.current.id)));break;
+      case 'setup': case 'resume': content=studentDeviceCheck(state,icon,state.route==='resume',chosenGuideId(state));break;
+      case 'conversation': if(state.lastStudentRoute!=='conversation')content=studentConversation(publicDemo,chosenGuideId(state));break;
+      case 'saving': content=studentSaving();break;
+      case 'complete': content=studentComplete(state,icon,!state.storageWarning && confirmedSessions.get(state.current.id)?.complete,studentRecoveryNeeded(state.current,state.recoveries.find(d=>d.id===state.current.id)),chosenGuideId(state));break;
       case 'recovery': content=studentRecovery(state,icon,minsec);break;
       case 'invitation-unavailable': content=studentInvitationUnavailable(state.invitationMessage);break;
-      default: content=studentWelcome(icon,state.invitedSession,publicDemo);
+      default: content=studentWelcome(icon,state.invitedSession,publicDemo,chosenGuideId(state));
     }
     return shell(content);
   }
@@ -252,7 +300,7 @@ function renderReview(){
  const player=$('#review-video');const playback=player?{id:player.dataset.session,time:player.currentTime,paused:player.paused,segmentId:player.dataset.segment}:null;
  const s=state.sessions.find(x=>x.id===state.reviewId)||state.sessions[0];if(s)state.reviewId=s.id;
  const a=s?assessSession(s):null,proposed=s?(s.review.proposedPlacement??s.review.placement):'';
- shell(`<div class="page-heading"><div><h1>Teacher review</h1><p>Review the recording and proposed level, then record the department’s decision.</p></div><button class="button secondary" data-action="refresh-queue">${icon('repeat')}Refresh local queue</button></div><div class="review-layout"><aside class="review-queue"><div class="queue-heading"><h2>Sessions</h2><span>${state.sessions.length}</span></div><div class="queue-tools"><label class="sr-only" for="queue-search">Search learners or prior courses</label><input id="queue-search" type="search" placeholder="Search learners or courses" value="${esc(state.queueSearch)}"><label class="sr-only" for="queue-filter">Review status</label><select id="queue-filter">${optionList([{value:'all',label:'All sessions'},{value:'ready',label:'Awaiting a decision'},{value:'recordings',label:'Recordings to review'},{value:'followup',label:'Recording missing or unclear'},{value:'decided',label:'Decision saved'}],state.queueFilter)}</select></div><div id="queue-items">${queueRows()}</div><button class="text-button reset-examples" data-action="reset-examples">${icon('repeat')}Restore examples</button>${state.legacyCount?`<button class="text-button" data-action="migrate-browser">Copy ${state.legacyCount} older browser sessions</button>`:''}<p class="queue-help">${publicDemo?'Only sessions saved in this browser appear here.':'Shared by browsers on this computer. Local demo access is not a school login.'}</p></aside>${s?`<article class="review-detail">${s.benchmark?'<div class="notice">Invented benchmark case. Supplied observations are authored test inputs, not a real learner assessment. Expected outcomes stay separate from the final decision.</div>':''}<div class="review-title"><div><h2>${esc(s.learner.name)}</h2><p>${esc(s.learner.background)} · ${s.turns.length} turns</p></div><span class="pill">${sessionLabel(s)}</span></div>${invitationLink(s)}<nav class="review-jumps" aria-label="Review sections">${[['recording-review','Conversation'],['coursework-review','Coursework'],['criteria-review','Criteria'],['teacher-decision','Decision']].map(([id,label])=>`<button class="text-button" data-action="jump" data-target="${id}">${label}</button>`).join('')}</nav>${spokenReview(s,a.spoken,esc)}<div class="assessment-summary"><div><span class="summary-label">Suggested level · faculty criteria comparison</span><h3>${esc(a.suggestedCourse||'Needs teacher observations')}</h3><p>${esc(a.summary)}</p></div><div class="source-note">${icon('info')}<span>${esc(a.label)}<small>Pablo’s October 29 guidance. This comparison is not a validated placement.</small></span></div></div><div class="coverage-strip">${a.coverage.map(c=>`<span><strong>${esc(c.label)}</strong><small>${esc(c.status)}</small></span>`).join('')}</div>${s.recordingRecovery?.partial?'<div class="notice warn">This recording includes recovered or interrupted clips. Review clip boundaries and missing media before judging the response.</div>':''}${s.recordingRecovery?.unsubmittedDraft?`<details class="spaced"><summary>Unsubmitted draft retained during recovery</summary><p>${esc(s.recordingRecovery.unsubmittedDraft)}</p><p class="fineprint">This is not a submitted answer or assessed language evidence.</p></details>`:''}${s.recordingRecovery?.unmergedTurns?.length?`<details class="spaced"><summary>Submitted checkpoint answers retained for review (${s.recordingRecovery.unmergedTurns.length})</summary><p class="fineprint">Newer server work was kept. These older checkpoint answers were retained separately because they were missing or different; a teacher should reconcile them.</p>${s.recordingRecovery.unmergedTurns.map(t=>`<h4 lang="es">${esc(t.question)}</h4><p lang="es">${esc(t.answer||'Spoken answer — see recording')}</p>${facultyListening(t,esc)}`).join('')}</details>`:''}<section id="recording-review" class="recording-review review-section"><div class="section-heading compact"><h3>Conversation evidence</h3><span class="muted">${s.conditions?.promptDisplay==='audio-first'?'Listen-first session':'Question text visible'} · ${s.conditions?.localAudioPlayed?'local audio played':'audio playback not established'}${s.conditions?.captionsRevealed?' · text support revealed':''}</span></div><div id="recording-container" class="recording-container">${s.hasRecording?'<p>Loading the local recording…</p>':`<div class="no-recording">${icon('camera')}<div><strong>No recording in this session</strong><p>A guided example or text rehearsal has no recording to play.</p></div></div>`}</div><div class="evidence-list">${s.turns.map((t,i)=>{const e=a.evidence.find(e=>e.turnId===t.id),mark=s.review.marks[t.id]||'';return `<section class="evidence-turn"><div class="evidence-index"><button class="timestamp" data-action="seek" data-time="${t.startedAtMs||0}" ${s.hasRecording?'':'disabled'} aria-label="Play question ${i+1}">${minsec(t.startedAtMs)}</button><span>Question ${i+1}</span></div><div class="evidence-content"><div class="evidence-focus">${esc(t.focus)} <span class="pill small">${esc(e?.status||'Unassessed')}</span></div><h4 lang="es">${esc(t.question)}</h4><p class="translation">${esc(t.translation)}</p>${facultyListening(t,esc)}<blockquote lang="es">${esc(t.answer)}</blockquote><p class="evidence-note">${esc(e?.note)}</p>${t.conditions?`<p class="evidence-note">${t.conditions.questionTextVisible?'Question text visible':'Question text hidden'} · ${t.conditions.localAudioPlayed?'audio played':'audio not established'} · ${t.conditions.repeatCount||0} repeats</p>`:''}<div class="mark-controls" role="group" aria-label="Assess answer ${i+1}">${[['demonstrated','Demonstrated'],['developing','Developing'],['not-yet','Not yet']].map(([value,label])=>`<button data-action="mark" data-turn="${esc(t.id)}" data-mark="${value}" class="mark-button ${mark===value?'selected':''}" aria-pressed="${mark===value}" ${['unknown','not-learned'].includes(t.kind)?'disabled title="No language evidence supplied"':''}>${label}</button>`).join('')}${mark?`<button class="text-button" data-action="mark" data-turn="${esc(t.id)}" data-mark="">Clear</button>`:''}</div>${t.kind==='recorded'||t.transcript?`<label class="manual-transcript">Manual transcript / listening note<textarea data-transcript="${esc(t.id)}" rows="2" maxlength="4000" placeholder="Teacher-entered; this app does not transcribe speech.">${esc(t.transcript)}</textarea></label>`:''}</div></section>`;}).join('')||'<p>No answers were collected.</p>'}</div>${s.unansweredListening?`<section class="spaced"><h4>Listening activity left without a submitted reply</h4>${facultyListening(s.unansweredListening,esc)}</section>`:''}</section>${writtenEvidence(s)}${contextReview(s,a)}${criteriaReview(s,a)}${skillReview(s,optionList,esc)}<section class="review-gaps"><h3>Unresolved evidence and decisions</h3><ul>${a.gaps.map(g=>`<li>${esc(g)}</li>`).join('')}</ul></section><section id="teacher-decision" class="teacher-decision"><h3>Your placement decision</h3><p>The comparison is a review aid. You choose the final course after considering the full record.</p><label class="spaced">Proposed course<select id="placement">${optionList(COURSES,proposed,'Leave undecided')}</select></label>${offeringReview(s,proposed)}<label class="spaced">Teacher notes<textarea id="review-notes" rows="3" maxlength="4000" placeholder="Your decision, uncertainty, follow-up, or explanation when coursework context is unavailable…">${esc(s.review.notes)}</textarea></label><div id="decision-issues" class="decision-issues">${getDecisionIssues(s,proposed,{saving:true}).map(issue=>`<p>${esc(issue)}</p>`).join('')}</div>${s.review.placement?`<div class="saved-decision" role="group" aria-label="Saved placement"><span class="saved-decision-label pf-status pf-status--${statusKind(s)}">${statusLabel(s)==='Decision needs review'?'Earlier decision needs review':s.mode==='demo'?'Saved example decision':'Saved decision'}</span><strong class="saved-decision-course">${esc(s.review.placement)}</strong></div>`:''}<div class="decision-actions"><span id="review-save-status" class="save-state">Draft observations save on this computer</span>${canExportInterview(s)?'<button class="button secondary" data-action="export-interview">Download interview and review</button>':''}<button class="button secondary" data-action="export-report">${icon('download')}Export review</button><button class="button primary" data-action="save-decision">${s.mode==='demo'?'Save example decision':'Save final decision'} ${icon('check')}</button></div></section><div class="review-bottom"><span>Delete removes this session and its local video.</span><button class="text-button danger" data-action="delete-session">${icon('trash')}Delete session</button></div></article>`:'<section class="surface"><h2>No sessions yet</h2><p>Start a conversation or restore the invented examples.</p></section>'}</div>`);
+ shell(`<div class="page-heading"><div><h1>Teacher review</h1><p>Review the recording and proposed level, then record the department’s decision.</p></div><button class="button secondary" data-action="refresh-queue">${icon('repeat')}Refresh local queue</button></div><div class="review-layout"><aside class="review-queue"><div class="queue-heading"><h2>Sessions</h2><span>${state.sessions.length}</span></div><div class="queue-tools"><label class="sr-only" for="queue-search">Search learners or prior courses</label><input id="queue-search" type="search" placeholder="Search learners or courses" value="${esc(state.queueSearch)}"><label class="sr-only" for="queue-filter">Review status</label><select id="queue-filter">${optionList([{value:'all',label:'All sessions'},{value:'ready',label:'Awaiting a decision'},{value:'recordings',label:'Recordings to review'},{value:'followup',label:'Recording missing or unclear'},{value:'decided',label:'Decision saved'}],state.queueFilter)}</select></div><div id="queue-items">${queueRows()}</div><button class="text-button reset-examples" data-action="reset-examples">${icon('repeat')}Restore examples</button>${state.legacyCount?`<button class="text-button" data-action="migrate-browser">Copy ${state.legacyCount} older browser sessions</button>`:''}<p class="queue-help">${publicDemo?'Only sessions saved in this browser appear here.':'Shared by browsers on this computer. Local demo access is not a school login.'}</p></aside>${s?`<article class="review-detail">${s.benchmark?'<div class="notice">Invented benchmark case. Supplied observations are authored test inputs, not a real learner assessment. Expected outcomes stay separate from the final decision.</div>':''}<div class="review-title"><div><h2>${esc(s.learner.name)}</h2><p>${esc(s.learner.background)} · ${s.turns.length} turns</p></div><span class="pill">${sessionLabel(s)}</span></div>${invitationLink(s)}<nav class="review-jumps" aria-label="Review sections">${[['recording-review','Conversation'],['coursework-review','Coursework'],['criteria-review','Criteria'],['teacher-decision','Decision']].map(([id,label])=>`<button class="text-button" data-action="jump" data-target="${id}">${label}</button>`).join('')}</nav>${spokenReview(s,a.spoken,esc)}<div class="assessment-summary"><div><span class="summary-label">Suggested level · faculty criteria comparison</span><h3>${esc(a.suggestedCourse||'Needs teacher observations')}</h3><p>${esc(a.summary)}</p></div><div class="source-note">${icon('info')}<span>${esc(a.label)}<small>Pablo’s October 29 guidance. This comparison is not a validated placement.</small></span></div></div><div class="coverage-strip">${a.coverage.map(c=>`<span><strong>${esc(c.label)}</strong><small>${esc(c.status)}</small></span>`).join('')}</div>${s.recordingRecovery?.partial?'<div class="notice warn">This recording includes recovered or interrupted clips. Review clip boundaries and missing media before judging the response.</div>':''}${s.recordingRecovery?.unsubmittedDraft?`<details class="spaced"><summary>Unsubmitted draft retained during recovery</summary><p>${esc(s.recordingRecovery.unsubmittedDraft)}</p><p class="fineprint">This is not a submitted answer or assessed language evidence.</p></details>`:''}${s.recordingRecovery?.unmergedTurns?.length?`<details class="spaced"><summary>Submitted checkpoint answers retained for review (${s.recordingRecovery.unmergedTurns.length})</summary><p class="fineprint">Newer server work was kept. These older checkpoint answers were retained separately because they were missing or different; a teacher should reconcile them.</p>${s.recordingRecovery.unmergedTurns.map(t=>`<h4 lang="es">${esc(t.question)}</h4><p lang="es">${esc(t.answer||'Spoken answer — see recording')}</p>${facultyListening(t,esc)}`).join('')}</details>`:''}<section id="recording-review" class="recording-review review-section"><div class="section-heading compact"><h3>Conversation evidence</h3><span class="muted">${s.conditions?.guide?`Guide: ${esc(studentGuide(s.conditions.guide).name)} · `:''}${s.conditions?.promptDisplay==='audio-first'?'Listen-first session':'Question text visible'} · ${s.conditions?.localAudioPlayed?'local audio played':'audio playback not established'}${s.conditions?.captionsRevealed?' · text support revealed':''}</span></div><div id="recording-container" class="recording-container">${s.hasRecording?'<p>Loading the local recording…</p>':`<div class="no-recording">${icon('camera')}<div><strong>No recording in this session</strong><p>A guided example or text rehearsal has no recording to play.</p></div></div>`}</div><div class="evidence-list">${s.turns.map((t,i)=>{const e=a.evidence.find(e=>e.turnId===t.id),mark=s.review.marks[t.id]||'';return `<section class="evidence-turn"><div class="evidence-index"><button class="timestamp" data-action="seek" data-time="${t.startedAtMs||0}" ${s.hasRecording?'':'disabled'} aria-label="Play question ${i+1}">${minsec(t.startedAtMs)}</button><span>Question ${i+1}</span></div><div class="evidence-content"><div class="evidence-focus">${esc(t.focus)} <span class="pill small">${esc(e?.status||'Unassessed')}</span></div><h4 lang="es">${esc(t.question)}</h4><p class="translation">${esc(t.translation)}</p>${facultyListening(t,esc)}<blockquote lang="es">${esc(t.answer)}</blockquote><p class="evidence-note">${esc(e?.note)}</p>${t.conditions?`<p class="evidence-note">${t.conditions.questionTextVisible?'Question text visible':'Question text hidden'} · ${t.conditions.localAudioPlayed?'audio played':'audio not established'} · ${t.conditions.repeatCount||0} repeats</p>`:''}<div class="mark-controls" role="group" aria-label="Assess answer ${i+1}">${[['demonstrated','Demonstrated'],['developing','Developing'],['not-yet','Not yet']].map(([value,label])=>`<button data-action="mark" data-turn="${esc(t.id)}" data-mark="${value}" class="mark-button ${mark===value?'selected':''}" aria-pressed="${mark===value}" ${['unknown','not-learned'].includes(t.kind)?'disabled title="No language evidence supplied"':''}>${label}</button>`).join('')}${mark?`<button class="text-button" data-action="mark" data-turn="${esc(t.id)}" data-mark="">Clear</button>`:''}</div>${t.kind==='recorded'||t.transcript?`<label class="manual-transcript">Manual transcript / listening note<textarea data-transcript="${esc(t.id)}" rows="2" maxlength="4000" placeholder="Teacher-entered; this app does not transcribe speech.">${esc(t.transcript)}</textarea></label>`:''}</div></section>`;}).join('')||'<p>No answers were collected.</p>'}</div>${s.unansweredListening?`<section class="spaced"><h4>Listening activity left without a submitted reply</h4>${facultyListening(s.unansweredListening,esc)}</section>`:''}</section>${writtenEvidence(s)}${contextReview(s,a)}${criteriaReview(s,a)}${skillReview(s,optionList,esc)}<section class="review-gaps"><h3>Unresolved evidence and decisions</h3><ul>${a.gaps.map(g=>`<li>${esc(g)}</li>`).join('')}</ul></section><section id="teacher-decision" class="teacher-decision"><h3>Your placement decision</h3><p>The comparison is a review aid. You choose the final course after considering the full record.</p><label class="spaced">Proposed course<select id="placement">${optionList(COURSES,proposed,'Leave undecided')}</select></label>${offeringReview(s,proposed)}<label class="spaced">Teacher notes<textarea id="review-notes" rows="3" maxlength="4000" placeholder="Your decision, uncertainty, follow-up, or explanation when coursework context is unavailable…">${esc(s.review.notes)}</textarea></label><div id="decision-issues" class="decision-issues">${getDecisionIssues(s,proposed,{saving:true}).map(issue=>`<p>${esc(issue)}</p>`).join('')}</div>${s.review.placement?`<div class="saved-decision" role="group" aria-label="Saved placement"><span class="saved-decision-label pf-status pf-status--${statusKind(s)}">${statusLabel(s)==='Decision needs review'?'Earlier decision needs review':s.mode==='demo'?'Saved example decision':'Saved decision'}</span><strong class="saved-decision-course">${esc(s.review.placement)}</strong></div>`:''}<div class="decision-actions"><span id="review-save-status" class="save-state">Draft observations save on this computer</span>${canExportInterview(s)?'<button class="button secondary" data-action="export-interview">Download interview and review</button>':''}<button class="button secondary" data-action="export-report">${icon('download')}Export review</button><button class="button primary" data-action="save-decision">${s.mode==='demo'?'Save example decision':'Save final decision'} ${icon('check')}</button></div></section><div class="review-bottom"><span>Delete removes this session and its local video.</span><button class="text-button danger" data-action="delete-session">${icon('trash')}Delete session</button></div></article>`:'<section class="surface"><h2>No sessions yet</h2><p>Start a conversation or restore the invented examples.</p></section>'}</div>`);
  if(s)updateIssues();
  if(s&&(s.hasRecording||s.mode==='practice'))loadRecording(s.id,playback?.id===s.id?playback:null);
 }
@@ -311,7 +359,7 @@ async function resumeConversation(){
  }catch(error){state.starting=false;state.recordingWarning=error.message;await releaseMedia();state.cameraReady=false;state.journalActive=false;await recovery.release().catch(()=>{});await openRecovery(state.recoveryId);notify(error.message);}
 }
 async function pauseCapture(message){
- if(!state.journalActive||state.pausing||state.finishing)return;if(state.studentSite)solPlayer.stop();state.pausing=true;listeningPlayer.stop();clearInterval(state.timer);clearCheckpointTimer();cancelSpeech();state.speaking=false;
+ if(!state.journalActive||state.pausing||state.finishing)return;if(state.studentSite){solPlayer.stop();stopCallBeats();}state.pausing=true;listeningPlayer.stop();clearInterval(state.timer);clearCheckpointTimer();cancelSpeech();state.speaking=false;
  state.capturePausedElapsed=Math.round(performance.now()-state.started);const stopping=media.stop();state.route='saving';render();
  cancelLocalAnswer(true);
  try{await stopping;await checkpointCurrent();await recovery.finish({partial:true});}catch(error){state.recordingWarning=error.message;}
@@ -451,6 +499,8 @@ async function startSession(){
  if(state.studentSite){
    state.conditions.studentStarted=true;
    if(state.invitedSession)state.conditions.invited=true;
+   // The guide the student chose stays with the attempt, so a reload or resume keeps it.
+   state.conditions.guide=studentGuideId(state.guideId);
  }
  state.current=state.studentSite&&state.invitedSession?{...structuredClone(state.invitedSession),conditions:state.conditions}:normalizeSession(newSession({mode:state.mode,scenarioId:state.selected,name,coursework:cw,conditions:state.conditions}));
  state.current.learner.coursework=cw;
@@ -462,7 +512,7 @@ async function startSession(){
  state.questionStartedMs=0;state.speechWaitMs=0;state.draft='';state.sampleId=null;state.started=performance.now();
  if(!await saveSession(state.current)){state.starting=false;await releaseMedia();state.cameraReady=false;render();return notify(state.storageWarning);}
  if(state.studentSite){try{sessionStorage.setItem(STUDENT_ATTEMPT_KEY,state.current.id);if(state.invitedSession)localStorage.setItem(STUDENT_ATTEMPT_KEY+':invited',state.current.id);}catch{notify('This browser cannot remember this tab. Keep it open until your recording is saved.');}}
- try{if(state.mode==='practice'&&state.cameraReady){const summary=await recovery.begin(state.current,checkpointData(0));state.current.recordingAttemptId=summary.attemptId;state.journalActive=true;state.recordingProgress=summary;if(state.studentEntry&&!state.studentSite){try{sessionStorage.setItem('habla-invitation-session',state.current.id);}catch{}}await checkpointCurrent(0);media.start();}state.started=performance.now();state.route='conversation';state.starting=false;render();runConversationClock();announce('Conversation started.');if(!state.studentSite && (state.setupDisplay==='audio-first'||state.voiceOn))await readQuestion();}
+ try{if(state.mode==='practice'&&state.cameraReady){const summary=await recovery.begin(state.current,checkpointData(0));state.current.recordingAttemptId=summary.attemptId;state.journalActive=true;state.recordingProgress=summary;if(state.studentEntry&&!state.studentSite){try{sessionStorage.setItem('habla-invitation-session',state.current.id);}catch{}}await checkpointCurrent(0);media.start();}state.started=performance.now();state.route='conversation';state.starting=false;render();runConversationClock();announce('Conversation started.');if(state.studentSite)askAloud({first:true});else if(state.setupDisplay==='audio-first'||state.voiceOn)await readQuestion();}
  catch(error){state.starting=false;await media.stop();await releaseMedia();state.cameraReady=false;state.journalActive=false;await recovery.release().catch(()=>{});await refreshRecoveries();state.recordingWarning=error.message;
    if(state.studentSite && state.recoveries.some(d=>d.id===state.current.id))await openRecovery(state.current.id);
    else render();
@@ -485,14 +535,18 @@ function toggleStudentText(){
  checkpointListening();
  render();
 }
-function handleListening(action){
+function handleListening(action,{auto=false}={}){
  const prompt=state.current?.currentPrompt;
  if(state.route!=='conversation'||!prompt?.listening||(state.answerCapture && action==='play-listening'))return;
  const support=prompt.listeningSupport;
+ if(!auto&&action==='play-listening')stopCallBeats();
  if(action==='play-listening'){
    if(listeningPlayer.active){listeningPlayer.stop();updateListeningControls(prompt);return;}
+   state.autoplayBlocked=false;
+   // During the two-voice passage the guide listens along instead of talking.
    listeningPlayer.play(listeningAudioUrl(prompt.listening.id),event=>{
      if(state.route!=='conversation'||state.current?.currentPrompt!==prompt)return;
+     if(event==='blocked'){if(auto){state.autoplayBlocked=true;render();return;}event='error';}
      if(event==='start'){support.starts++;state.conditions.localAudioPlayed=true;state.current.conditions.localAudioPlayed=true;}
      if(event==='complete')support.completions++;
      if(event==='error')support.audioIssue=true;
@@ -532,7 +586,7 @@ async function beginLocalAnswer(){
   if(!media.recording||state.answerCapture||state.speaking||!readyForListeningReply(state.current?.currentPrompt))return;
   const prompt=state.current.currentPrompt;
   listeningPlayer.stop();state.busy=true;
-  if(state.studentSite)render();
+  if(state.studentSite){stopCallBeats();render();}
   try{
     const capture=await startAnswerCapture(media.stream,()=>{
       if(state.answerCapture!==capture)return;
@@ -546,7 +600,13 @@ async function beginLocalAnswer(){
 }
 async function sendReply(kind){
   if(state.busy||state.speaking||!state.current||state.current.complete)return;
-  if(state.studentSite)solPlayer.stop();
+  const unfamiliar=['unknown','not-learned'].includes(kind);
+  let advanced=false;
+  if(state.studentSite){
+    solPlayer.stop();stopCallBeats();state.replying=true;
+    // A kind smile and nod when the student says a question is unfamiliar.
+    if(unfamiliar){guideCue='encouraging';callGuide()?.setState('encouraging');}
+  }
   const original=state.current, text=original.conditions?.responseMode==='recording'?'':state.draft.trim();
   if(kind==='send'&&!text&&!(state.mode==='practice'&&media.recording)){notify('Choose a reply or enter a response.');return;}
   if(kind==='send'&&!readyForListeningReply(original.currentPrompt)){notify('Play the full clip or show the passage text before answering.');return;}
@@ -589,15 +649,19 @@ async function sendReply(kind){
     if(!state.studentSite || !next.complete)await saveSession(next);
     if(state.finishing||state.pausing||state.route!=='conversation')return;
     if(next.complete)await completeConversation(next.reason||'finished');
-    else{render();if(!state.studentSite)announce('Next question.');}
+    else{advanced=true;render();if(!state.studentSite)announce('Next question.');}
   }catch(e){notify(`Answer not submitted: ${e.message}`);}
   finally{
-    state.busy=false;
-    if(state.route==='conversation'&&!state.finishing){render();if(!state.studentSite && (state.voiceOn||state.setupDisplay==='audio-first'))readQuestion();}
+    state.busy=false;state.replying=false;
+    if(state.studentSite&&!advanced)guideCue=null;
+    if(state.route==='conversation'&&!state.finishing){
+      if(state.studentSite&&advanced)askAloud({unfamiliar});else render();
+      if(!state.studentSite && (state.voiceOn||state.setupDisplay==='audio-first'))readQuestion();
+    }
   }
 }
 async function completeConversation(reason='ended'){
- if(!state.current||state.finishing||state.pausing)return;if(state.studentSite)solPlayer.stop();state.finishing=true;listeningPlayer.stop();clearInterval(state.timer);clearCheckpointTimer();state.timer=null;cancelSpeech();state.speaking=false;
+ if(!state.current||state.finishing||state.pausing)return;if(state.studentSite){solPlayer.stop();stopCallBeats();}state.finishing=true;listeningPlayer.stop();clearInterval(state.timer);clearCheckpointTimer();state.timer=null;cancelSpeech();state.speaking=false;
  cancelLocalAnswer(true);
  const recordingPromise=media.stop();state.current=finishSession(state.current,reason);state.current.durationMs=Math.round(performance.now()-state.started);state.capturePausedElapsed=state.current.durationMs;state.route='saving';render();
  try{const recording=await recordingPromise;if(state.journalActive){await checkpointCurrent();const summary=await recovery.finish({partial:!recording});state.current=withRecordingMetadata(state.current,summary);if(!summary.persistent)state.recordingWarning='Saved media remains in this browser. Open recording recovery to retry the local upload.';}else if(recording?.blob?.size){const saved=await repo.saveRecording(state.current.id,recording.blob);state.current.hasRecording=true;state.current.recordingPersistent=saved.persistent;state.current.recordingType=recording.mimeType;if(!saved.persistent)state.recordingWarning='Video is temporary in this tab. Download it before closing.';}}
@@ -645,29 +709,61 @@ async function waitForStudentLease(id, work){
    }
  }
 }
+// The chosen guide says hello, with lip sync, on the welcome screen or in the speaker check.
+function greetingGuide(){
+ const picked=$('.guide-option input:checked')?.closest('.guide-option')?.querySelector('[data-guide-slot]');
+ return guideMounts.get(picked||$('.speaker-guide'));
+}
 function playGreeting(){
  const button=$('[data-action="play-greeting"]');
  if(!button)return;
+ const guideId=chosenGuideId(state),name=studentGuide(guideId).name,clip=guideClip(guideId,'greeting'),face=greetingGuide();
  const update=()=>{
    if(!button.isConnected)return;
    const playing=solPlayer.active,label=button.querySelector('span:last-child');
-   if(label)label.textContent=playing?'Stop greeting':state.route==='intake'?'Hear Sol':'Play a greeting';
-   button.setAttribute('aria-pressed',String(playing));button.setAttribute('aria-label',playing?'Stop greeting':'Hear Sol’s greeting');
+   if(label)label.textContent=playing?'Stop greeting':'Hear '+name;
+   button.setAttribute('aria-pressed',String(playing));button.setAttribute('aria-label',playing?'Stop greeting':`Hear ${name}’s greeting`);
  };
- if(solPlayer.active){solPlayer.stop();update();return;}
- solPlayer.play(solAudioUrl('greeting'),event=>{update();if(event==='error')notify('The greeting could not play. Check your sound settings and try again.');});
+ if(solPlayer.active){solPlayer.stop();face?.stop();update();return;}
+ solPlayer.play(clip.url,event=>{update();if(event==='error')notify('The greeting could not play. Check your sound settings and try again.');});
+ if(face&&solPlayer.active)face.speak(guideAudio.element,clip.text,{then:'idle'});
  update();
 }
-function playStudentQuestion(){
+function unlockGuideAudio(){
+ solPlayer.stop();listeningPlayer.stop();
+ guideAudio.unlock(guideClip(chosenGuideId(state),'greeting').url);
+ passageAudio.unlock(listeningAudioUrl(LISTENING_ACTIVITIES[0].id));
+}
+function chooseGuide(id){
+ const guideId=studentGuideId(id);
+ if(guideId===state.guideId)return;
+ solPlayer.stop();
+ for(const option of document.querySelectorAll('.guide-option [data-guide-slot]'))guideMounts.get(option)?.stop();
+ state.guideId=guideId;
+ try{sessionStorage.setItem(GUIDE_CHOICE_KEY,guideId);}catch{}
+ const root=$('#student-content');if(root)updateGuidePicker(root,guideId);
+ const picked=$('.guide-option input:checked')?.closest('.guide-option')?.querySelector('[data-guide-slot]');
+ guideMounts.get(picked)?.setState('greeting');
+ announce(`${studentGuide(guideId).name} is your guide.`);
+}
+function playStudentQuestion({auto=false}={}){
  const session=state.current,prompt=session?.currentPrompt;
  if(!prompt || prompt.listening || state.route!=='conversation' || state.answerCapture || state.busy)return;
+ if(!auto)stopCallBeats();
  if(solPlayer.active){solPlayer.stop();render();return;}
- const replay=state.conditions.localAudioPlayed;
- solPlayer.play(solAudioUrl(prompt.id),event=>{
+ const replay=state.conditions.localAudioPlayed,clip=guideClip(chosenGuideId(state),prompt.id);
+ state.autoplayBlocked=false;
+ solPlayer.play(clip.url,event=>{
    if(state.route!=='conversation'||state.current?.currentPrompt!==prompt)return;
    if(event==='start'){
      if(replay){state.conditions.repeatCount++;session.conditions.repeatCount++;}
      state.conditions.localAudioPlayed=true;session.conditions.localAudioPlayed=true;
+   }
+   if(event==='blocked'){
+     // The browser kept the sound off. Leave the Play button; the question text stays hidden.
+     callGuide()?.stop();
+     if(auto){state.autoplayBlocked=true;render();return;}
+     event='error';
    }
    if(event==='error'){
      state.collapsedStudentText=null;
@@ -677,6 +773,8 @@ function playStudentQuestion(){
    }
    checkpointListening();render();
  });
+ // The guide lip syncs while the clip plays, then listens for the answer.
+ if(solPlayer.active)callGuide()?.speak(guideAudio.element,clip.text,{then:'listening'});
  render();
 }
 async function restoreStudentAttempt(){
@@ -758,6 +856,8 @@ document.addEventListener('play',event=>{
 },true);
 document.addEventListener('click',async event=>{
  const b=event.target.closest('[data-action]');if(!b||b.disabled)return;event.preventDefault();const action=b.dataset.action;if(action==='student-help'){$('#student-help')?.showModal();return;}
+ // Inside the tap itself, so the guide may speak later without another tap (Safari).
+ if(state.studentSite&&['begin-session','begin-resume'].includes(action)&&!state.finishing&&!state.starting)unlockGuideAudio();
  if(state.finishing||state.starting||(state.busy&&!(['end-session','student-finish','student-submit'].includes(action)&&state.speechRequest)))return;
  try{
   if(action==='student-question')return playStudentQuestion();
@@ -879,7 +979,8 @@ document.addEventListener('input',event=>{
  if(el.dataset.reviewCoursework){const key=el.dataset.reviewCoursework;s.learner.coursework[key]=key==='years'?(el.value===''?null:Number(el.value)):el.value;saveReview();updateIssues();}
 });
 document.addEventListener('change',async event=>{
- const el=event.target;if(el.id==='profile'){state.selected=el.value;state.setupName=scenario(state.selected).name;render();}
+ const el=event.target;
+ if(el.name==='student-guide'&&state.studentSite&&state.route==='intake'){chooseGuide(el.value);return;}if(el.id==='profile'){state.selected=el.value;state.setupName=scenario(state.selected).name;render();}
  if(el.id==='duration')state.setupMinutes=el.value;if(el.id==='prompt-display')state.setupDisplay=el.value;
  if(el.id==='record-consent'&&state.studentSite){
    state.studentConsent=el.checked;
