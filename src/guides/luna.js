@@ -27,7 +27,7 @@ export const luna = {
       <path d="M114 134 Q98 82 110 38" fill="none" stroke="${C.dark}" stroke-width="6" stroke-linecap="round"/>
       <path d="M123 122 Q114 86 118 58 Q144 76 160 100 Z" fill="${C.earInner}"/>
       <path d="M128 116 Q122 90 124 70 Q140 84 150 102 Z" fill="${C.cream}" opacity=".7"/>
-      <path d="M106 46 Q100 22 92 4 Q112 20 118 42 Z" fill="${C.dark}"/>`;
+      <path d="M106 48 Q101 30 95 16 Q112 30 118 44 Z" fill="${C.dark}"/>`;
     return `
     ${wall(C.wall, C.floor)}
     <g data-rig="body">

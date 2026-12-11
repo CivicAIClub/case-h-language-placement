@@ -3,6 +3,7 @@ import { validListeningSnapshot } from './listening.js';
 import { RESPONSE_MODES } from './oral-review.js';
 import {validSpeech} from './spoken-evidence.js';
 import {validReport} from './student-report.js';
+import {guideById} from './guides/voices.js';
 const VERSION = 1;
 const RECORDINGS = 'recordings';
 const MAX_RECORDING_BYTES = 100 * 1024 * 1024;
@@ -79,6 +80,8 @@ export function validateSession(session) {
   if (session.conditions?.entry === 'student-placement' && responseMode !== 'recording') return false;
   if (session.conditions?.entry === 'student-placement' &&
       ['invited','studentStarted'].some(field => Object.hasOwn(session.conditions,field) && typeof session.conditions[field] !== 'boolean')) return false;
+  // The student's chosen guide, when there is one, is one of the three guide ids.
+  if (session.conditions?.guide !== undefined && (typeof session.conditions.guide !== 'string' || !guideById(session.conditions.guide))) return false;
   if (review.wholeMediaHash !== undefined && (typeof review.wholeMediaHash !== 'string' || !/^[a-f0-9]{64}$/.test(review.wholeMediaHash))) return false;
   if (review.clipChecks !== undefined && (!plain(review.clipChecks) ||
       !Object.entries(review.clipChecks).every(([key,value]) => key.length <= 650 && ['reviewed','unclear'].includes(value)))) return false;

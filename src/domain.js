@@ -145,7 +145,8 @@ export function respond(session,{kind='typed',sampleId,text,atMs,speech}={}) {
   if(next.turns.length===MAX_TURNS-1&&nextId&&nextId!=='future') nextId='future';
   // Kind early finish: two "unfamiliar" answers in a row end the conversation, so a student
   // who hasn't learned a tense isn't then asked the harder questions that build on it.
-  const earlyFinish=unfamiliarRun(next.turns);
+  // Only when another question was still coming: on the last question it is a normal finish.
+  const earlyFinish=nextId?unfamiliarRun(next.turns):null;
   if(earlyFinish){nextId=null;next.earlyFinish=earlyFinish;}
   next.complete=!nextId;
   next.reason=next.complete?'finished':null;

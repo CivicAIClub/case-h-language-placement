@@ -82,7 +82,8 @@ export const sol = {
           <path d="M166 212 C166 190 234 190 234 212 C234 226 224 234 212 236 C206 237 203 242 200 252 C197 242 194 237 188 236 C176 234 166 226 166 212 Z" fill="${C.beak}"/>
           <path d="M174 206 C180 194 220 194 226 206 C212 201 188 201 174 206 Z" fill="${C.beakLight}"/>
           <path d="M168 220 C174 230 182 234 190 235 C195 236 198 242 200 252 C202 242 205 236 210 235 C218 234 226 230 232 220 C226 230 214 233 200 233 C186 233 174 230 168 220 Z" fill="${C.beakShade}"/>
-          <path d="M186 212 q3.5 -3.5 7 0 M207 212 q3.5 -3.5 7 0" fill="none" stroke="${C.dark}" stroke-width="2.8" stroke-linecap="round"/>
+          <ellipse cx="189" cy="211" rx="3" ry="1.8" transform="rotate(-15 189 211)" fill="${C.beakShade}"/>
+          <ellipse cx="211" cy="211" rx="3" ry="1.8" transform="rotate(15 211 211)" fill="${C.beakShade}"/>
           ${mouthLine(C.beakShade, 2.6)}
         </g>
       </g>

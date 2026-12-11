@@ -137,9 +137,12 @@ export function sampleTimeline(timeline, ms) {
 
 // Used only until the real loudness is ready (or if the clip can't be read): a made-up
 // loudness curve from the text, stretched over the clip's length.
+// A damaged or streaming file can report a length of hours; no guide line is that long.
+const LONGEST_ESTIMATE_MS = 10 * 60 * 1000;
 export function estimatedLoudness(text, durationMs, frameMs = FRAME_MS) {
   const tokens = spanishToShapes(text);
-  const frames = Math.max(1, Math.round((Number.isFinite(durationMs) && durationMs > 0 ? durationMs : tokens.length * 75) / frameMs));
+  const length = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : tokens.length * 75;
+  const frames = Math.max(1, Math.round(Math.min(length, LONGEST_ESTIMATE_MS) / frameMs));
   const levels = new Float32Array(frames);
   const lead = Math.min(6, frames), tail = Math.min(12, frames - lead);
   const usable = frames - lead - tail;

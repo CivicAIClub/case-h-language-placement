@@ -57,7 +57,8 @@ export const rio = {
           <path d="M200 236 C192 232 168 232 165 244 C163 256 178 261 191 258 C196 257 200 254 200 251 C200 254 204 257 209 258 C222 261 237 256 235 244 C232 232 208 232 200 236 Z" fill="${C.lip}"/>
           <path d="M150 184 C168 176 232 176 250 184 C230 182 170 182 150 184 Z" fill="${C.snoutLight}"/>
           <path d="M160 202 C160 188 240 188 240 202 C240 216 222 222 200 222 C178 222 160 216 160 202 Z" fill="${C.nose}"/>
-          <path d="M176 201 q6 -6 12 0 M212 201 q6 -6 12 0" fill="none" stroke="${C.nostril}" stroke-width="4.5" stroke-linecap="round"/>
+          <ellipse cx="181" cy="202" rx="7" ry="3.2" transform="rotate(-22 181 202)" fill="${C.nostril}"/>
+          <ellipse cx="219" cy="202" rx="7" ry="3.2" transform="rotate(22 219 202)" fill="${C.nostril}"/>
           <path d="M200 222 L200 250" stroke="${C.dark}" stroke-width="2.6" stroke-linecap="round"/>
           ${mouthLine(C.dark, 2.6)}
         </g>
