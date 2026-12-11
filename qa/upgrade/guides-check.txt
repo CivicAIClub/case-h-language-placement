@@ -4,10 +4,10 @@ PASS 1440×900: no request outside http://127.0.0.1:4371
 PASS 390×844: 3 guides × 7 states + listening along drawn (24 tiles)
 PASS 390×844: no console errors
 PASS 390×844: no request outside http://127.0.0.1:4371
-PASS 4× slower CPU: speaking guide runs at 60.0 frames a second (0 of 300 frames over 25 ms)
+PASS 4× slower CPU: speaking guide runs at 60.0 frames a second (0 of 301 frames over 25 ms)
 PASS player guide state during the clip: speaking
-PASS mouth redrawn 279 times while speaking
-PASS mouth open while the voice sounds and shut in silences: 96% of 235 frames
+PASS mouth redrawn 280 times while speaking
+PASS mouth open while the voice sounds and shut in silences: 96% of 228 frames
 PASS while hidden (guide mid-sentence, sheet looping its states): 0 animation frames, 0 drawing changes in 4 s
 PASS animation resumes when the tab is shown again (31 frames in 0.5 s)
 PASS reduced motion: the sheet's guides make 0 drawing changes in 1.5 s
