@@ -29,8 +29,8 @@ export function eye(p, side, {x, y, rx, ry}, {iris, irisDark, pupil = '#1c120c',
         <path d="M${x - rx - 4} ${y + ry * 1.75} Q${x} ${y + ry * .3} ${x + rx + 4} ${y + ry * 1.75}" fill="none" stroke="${lidLine}" stroke-width="2.6" stroke-linecap="round"/>
       </g>
       <g data-rig="lid-${side}">
-        <path d="M${x - rx - 4} ${y - ry * 3} L${x + rx + 4} ${y - ry * 3} L${x + rx + 4} ${y - ry - 1} Q${x} ${y - ry * .45} ${x - rx - 4} ${y - ry - 1}Z" fill="${lid}"/>
-        <path d="M${x + rx + 4} ${y - ry - 1} Q${x} ${y - ry * .45} ${x - rx - 4} ${y - ry - 1}" fill="none" stroke="${lidLine}" stroke-width="3" stroke-linecap="round"/>
+        <path d="M${x - rx - 4} ${y - ry * 3.2} L${x + rx + 4} ${y - ry * 3.2} L${x + rx + 4} ${y - ry * 1.75} Q${x} ${y - ry * .3} ${x - rx - 4} ${y - ry * 1.75}Z" fill="${lid}"/>
+        <path d="M${x + rx + 4} ${y - ry * 1.75} Q${x} ${y - ry * .3} ${x - rx - 4} ${y - ry * 1.75}" fill="none" stroke="${lidLine}" stroke-width="3" stroke-linecap="round"/>
       </g>
     </g>
     <ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="none" stroke="${outline}" stroke-width="3"/>

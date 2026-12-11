@@ -26,12 +26,12 @@ const BASE = {smile:.35, brow:0, browL:0, browR:0, browTilt:0, lid:0, squint:0, 
   gazeX:0, gazeY:0, faceX:0, faceY:0, earL:0, earR:0, purse:0};
 export const POSES = Object.freeze({
   idle:        {...BASE},
-  greeting:    {...BASE, smile:.95, brow:.7, lid:0, squint:.2, tilt:5, earL:-6, earR:6},
+  greeting:    {...BASE, smile:1, brow:.9, lid:0, squint:.25, tilt:6, earL:-8, earR:8},
   speaking:    {...BASE, smile:.3, brow:.15},
   listening:   {...BASE, smile:.42, brow:.35, lean:1, earL:-5, earR:5},
   thinking:    {...BASE, smile:.12, browL:.55, browR:-.15, lid:.22, tilt:-6, gazeX:.6, gazeY:-.75, faceX:4, faceY:-2, purse:.7},
-  encouraging: {...BASE, smile:1, brow:.4, browTilt:7, squint:.55, lid:.08, tilt:5, lean:.4},
-  goodbye:     {...BASE, smile:.95, brow:.45, squint:.5, lid:.08, tilt:-4},
+  encouraging: {...BASE, smile:1, brow:.45, browTilt:8, squint:.7, lid:.1, tilt:6, lean:.4},
+  goodbye:     {...BASE, smile:1, brow:.5, squint:.8, lid:.18, tilt:-5},
   [LISTENING_ALONG]: {...BASE, smile:.28, brow:.25, lid:.08, tilt:-5, gazeX:-.65, gazeY:.12, faceX:-6, earL:-10, earR:3}
 });
 // The still portrait used when the student's device asks for reduced motion.

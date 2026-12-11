@@ -2,6 +2,7 @@
 import {GUIDES, GUIDE_STATES, LISTENING_ALONG, createGuide, drawMouthShape, guideClip} from './guide.js';
 import {MOUTH_SHAPES} from './visemes.js';
 import {CLIP_IDS} from './voices.js';
+import {tickerStats} from './ticker.js';
 import {STUDENT_PROMPTS} from '../student-audio.js';
 import {listeningAudioUrl} from '../listening.js';
 
@@ -136,4 +137,4 @@ select.addEventListener('change', () => { stopAll(); showClip(); });
 showClip();
 
 // For the automated checks in qa/: lets a script reach the player guide.
-window.guideSheet = {get player() { return playerGuide; }, audio};
+window.guideSheet = {get player() { return playerGuide; }, audio, get frames() { return tickerStats.frames; }};

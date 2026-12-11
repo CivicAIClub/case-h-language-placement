@@ -12,6 +12,20 @@ const C = {
   wall:'#ebe5da', floor:'#ddd5c6'
 };
 
+// The lion's mane round Sol's neck: soft pointed tufts on a half circle behind the head.
+// reach: how far the tips reach from the middle of the head; count: how many tufts.
+function mane(reach, count, offset = 0) {
+  const cx = 200, cy = 226, base = reach * .62;
+  const at = (angle, radius) => [cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius].map(v => Math.round(v * 10) / 10);
+  const from = Math.PI * .08, to = Math.PI * .92, step = (to - from) / count;
+  let d = `M${at(from + offset * step, base)}`;
+  for (let i = 0; i < count; i++) {
+    const a = from + (i + offset) * step, tip = a + step * .5, next = a + step;
+    d += ` Q${at(a + step * .1, reach * .92)} ${at(tip, reach)} Q${at(next - step * .1, reach * .92)} ${at(next, base)}`;
+  }
+  return d + ` L${cx} ${cy - 40}Z`;
+}
+
 export const sol = {
   id:'sol',
   geometry:{
@@ -42,8 +56,8 @@ export const sol = {
       <path d="M70 410 C76 350 120 312 160 306 C130 330 118 372 120 410 Z" fill="${C.goldShade}" opacity=".6"/>
       ${wing}
       <g transform="translate(400 0) scale(-1 1)">${wing}</g>
-      <path d="M96 236 L74 262 L104 266 L86 294 L120 290 L112 320 L146 306 L152 334 L178 312 L200 338 L222 312 L248 334 L254 306 L288 320 L280 290 L314 294 L296 266 L326 262 L304 236 C300 280 260 304 200 306 C140 304 100 280 96 236 Z" fill="${C.gold}"/>
-      <path d="M118 262 L104 282 L132 284 L130 306 L156 296 L164 318 L182 300 L200 320 L218 300 L236 318 L244 296 L270 306 L268 284 L296 282 L282 262 C266 288 236 300 200 300 C164 300 134 288 118 262 Z" fill="${C.goldShade}"/>
+      <path d="${mane(114, 10)}" fill="${C.gold}"/>
+      <path d="${mane(96, 9, .5)}" fill="${C.goldShade}"/>
       <g data-rig="head">
         <path d="M188 92 Q186 60 200 30 Q214 60 212 92 Z" fill="${C.crimson}"/>
         <path d="M194 52 Q196 42 200 30 Q204 42 206 52 Q200 48 194 52 Z" fill="${C.gold}"/>

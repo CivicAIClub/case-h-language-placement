@@ -138,8 +138,8 @@ function createRenderer(svg, art) {
   const {head, eyes, brows, ears, mouth: mouthShape} = art.geometry;
 
   return function render(pose, mouth) {
-    const scale = pose.bodyScale * (1 + .035 * pose.lean);
-    set(parts.body, 'transform', `matrix(${f(scale)} 0 0 ${f(scale)} ${f(200 - 200 * scale)} ${f(400 - 400 * scale + pose.bodyY + 7 * pose.lean)})`);
+    const scale = pose.bodyScale * (1 + .05 * pose.lean);
+    set(parts.body, 'transform', `matrix(${f(scale)} 0 0 ${f(scale)} ${f(200 - 200 * scale)} ${f(400 - 400 * scale + pose.bodyY + 6 * pose.lean)})`);
     set(parts.head, 'transform', `translate(${f(pose.headX)} ${f(pose.headY)}) rotate(${f(pose.tilt)} ${head.x} ${head.y})`);
     set(parts.face, 'transform', `translate(${f(pose.faceX)} ${f(pose.faceY)})`);
     set(parts['ear-l'], 'transform', `rotate(${f(pose.earL)} ${ears.l.x} ${ears.l.y})`);
@@ -147,7 +147,7 @@ function createRenderer(svg, art) {
     for (const side of ['l','r']) {
       const eye = eyes[side], raise = side === 'l' ? pose.browL : pose.browR;
       set(parts['pupil-' + side], 'transform', `translate(${f(pose.gazeX * eyes.look.x)} ${f(pose.gazeY * eyes.look.y)})`);
-      set(parts['lid-' + side], 'transform', `translate(0 ${f(pose.lid * (eye.ry * 2 + 3))})`);
+      set(parts['lid-' + side], 'transform', `translate(0 ${f(pose.lid * (eye.ry * 2.05 + 2))})`);
       set(parts['lowerlid-' + side], 'transform', `translate(0 ${f(-pose.squint * eye.ry * 1.05)})`);
       const b = brows[side];
       set(parts['brow-' + side], 'transform', `translate(0 ${f(-raise * 7)}) rotate(${f((side === 'l' ? -1 : 1) * pose.browTilt)} ${b.x} ${b.y})`);
