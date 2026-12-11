@@ -1,6 +1,7 @@
 import {getDecisionIssues} from './domain.js';
 import {recordingClips} from './oral-review.js';
 import {studentSnapshot} from './student-attempt.js';
+import {courseworkFromReport, validReport} from './student-report.js';
 
 const failure = (status, code, message) => Object.assign(new Error(message), {status, code});
 const conflict = () => failure(409, 'REVISION_CONFLICT', 'This session was changed in another browser or tab. Refresh the queue before saving or deleting it again.');
@@ -17,11 +18,20 @@ export async function reviewSessionWrite(session, previous, {student, getManifes
     if (Boolean(previous.conditions.invited) !== Boolean(session.conditions.invited)) throw conflict();
     if (previous.conditions.studentStarted) session.conditions.studentStarted = true;
     session.review = previous.review;
+    // The student can add "About you" once (an invited attempt is saved by faculty first);
+    // after that the learner record belongs to faculty.
+    const report = session.learner?.studentReport;
     session.learner = previous.learner;
+    if (previous.learner.studentReport === undefined && validReport(report)) {
+      session.learner = {...previous.learner, studentReport:report, coursework:courseworkFromReport(previous.learner.coursework, report)};
+    }
     for (const turn of session.turns) {
       const savedTurn = previous.turns.find(item => item.id === turn.id);
       if (savedTurn?.transcript !== undefined) turn.transcript = savedTurn.transcript;
     }
+  } else if (student && validReport(session.learner?.studentReport)) {
+    // A new attempt: the report fills the empty coursework fields for the teacher to check.
+    session.learner = {...session.learner, coursework:courseworkFromReport(session.learner.coursework, session.learner.studentReport)};
   }
   const responseMode = session.conditions.responseMode;
   if (student && session.complete && session.hasRecording && session.recordingPersistent) {

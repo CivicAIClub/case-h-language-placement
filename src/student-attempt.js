@@ -1,5 +1,6 @@
 // The student page needs its own interview and recording state. Faculty observations stay in the studio.
 import {normalizeSession} from './domain.js';
+import {validReport} from './student-report.js';
 
 export const STUDENT_ENTRY = 'student-placement';
 export const STUDENT_ATTEMPT_KEY = 'pomfret-spanish-placement.attempt.v1';
@@ -42,7 +43,7 @@ export function studentSnapshot(session) {
       session.conditions?.entry !== STUDENT_ENTRY || session.conditions.responseMode !== 'recording') return null;
   const fields = ['id','createdAt','revision','mode','scenarioId','conversationVersion','conditions','turns',
     'currentPrompt','complete','reason','durationMs','recordingAttemptId','recordingSegments','recordingType',
-    'recordingPersistent','hasRecording','recordingRecovery','mediaIssue','unansweredListening'];
+    'recordingPersistent','hasRecording','recordingRecovery','mediaIssue','unansweredListening','earlyFinish'];
   const data = Object.fromEntries(fields.filter(key => Object.hasOwn(session, key)).map(key => [key, session[key]]));
   if (Array.isArray(data.turns)) data.turns = data.turns.map(({transcript, ...turn}) => turn);
   if (Array.isArray(data.recordingRecovery?.unmergedTurns)) {
@@ -50,7 +51,10 @@ export function studentSnapshot(session) {
   }
   const firstName = session.conditions.invited === true && typeof session.learner?.name === 'string'
     ? session.learner.name.trim().split(/\s+/)[0] : '';
-  return normalizeSession({...data, learner:{name:firstName || 'Placement ' + referenceFor(session.id),background:'Spanish placement conversation'}});
+  // The student's own "About you" answers travel with the attempt. Coursework entered by
+  // faculty never goes back to the student page.
+  const report = validReport(session.learner?.studentReport) ? {studentReport:{...session.learner.studentReport}} : {};
+  return normalizeSession({...data, learner:{name:firstName || 'Placement ' + referenceFor(session.id),background:'Spanish placement conversation',...report}});
 }
 
 export function studentReceipt(session, {confirmed, recoveryPending = false}) {

@@ -2,6 +2,7 @@
 import { validListeningSnapshot } from './listening.js';
 import { RESPONSE_MODES } from './oral-review.js';
 import {validSpeech} from './spoken-evidence.js';
+import {validReport} from './student-report.js';
 const VERSION = 1;
 const RECORDINGS = 'recordings';
 const MAX_RECORDING_BYTES = 100 * 1024 * 1024;
@@ -31,6 +32,15 @@ function validWritten(work) {
   if (work.submittedAt !== null && (!text(work.submittedAt,50) || !Number.isFinite(Date.parse(work.submittedAt)) || !work.readingAnswer.trim() || !work.writingAnswer.trim())) return false;
   return true;
 }
+// An early finish names two question numbers in a row, inside a finished conversation.
+function validEarlyFinish(session) {
+  const early = session.earlyFinish;
+  if (!plain(early) || early.reason !== 'two-unfamiliar' || session.complete !== true) return false;
+  if (!Array.isArray(early.questions) || early.questions.length !== 2 || !early.questions.every(n => Number.isInteger(n) && n >= 1 && n <= session.turns.length)) return false;
+  if (early.questions[1] !== early.questions[0] + 1) return false;
+  return Array.isArray(early.promptIds) && early.promptIds.length === 2 && early.promptIds.every(id => text(id, 200)) &&
+    Object.keys(early).every(key => ['reason','questions','promptIds'].includes(key));
+}
 export function validateSession(session) {
   if (!plain(session) || !safeValue(session) || !validId(session.id)) return false;
   if (session.revision !== undefined && (!Number.isSafeInteger(session.revision) || session.revision < 0)) return false;
@@ -43,7 +53,9 @@ export function validateSession(session) {
     if (!plain(course) || !(course.years === null || (Number.isFinite(course.years) && course.years >= 0 && course.years <= 20))) return false;
     if (!['priorCourses', 'highestCourse', 'learningSetting', 'transcriptSummary'].every(key => text(course[key], 10000))) return false;
   }
+  if (session.learner.studentReport !== undefined && !validReport(session.learner.studentReport)) return false;
   if (typeof session.complete !== 'boolean' || !Array.isArray(session.turns) || session.turns.length > 100) return false;
+  if (session.earlyFinish !== undefined && !validEarlyFinish(session)) return false;
   if (!session.turns.every(turn => plain(turn) && validId(turn.id) && text(turn.question) && text(turn.answer) && validListeningSnapshot(turn))) return false;
   if (session.turns.some(t=>Object.hasOwn(t,'speech') && (t.kind!=='recorded'||session.conditions?.responseMode!=='recording'||!validSpeech(t.speech)))) return false;
   if (session.currentPrompt !== null && (!plain(session.currentPrompt) || !validId(session.currentPrompt.id) || !text(session.currentPrompt.es) || !validListeningSnapshot(session.currentPrompt))) return false;

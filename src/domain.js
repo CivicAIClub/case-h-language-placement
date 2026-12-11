@@ -3,6 +3,7 @@ import { COURSES, CRITERIA_FIELDS, SKILLS, canonicalCourse, CASE_CRITERIA_SOURCE
 import { oralDecisionIssues, literatureOfferingIssue, recordingReviewStatus, recordingClips } from './oral-review.js';
 import {listeningActivity, emptyListeningSupport, listeningPresentation, listeningConditions, validListeningSnapshot, retainUnansweredListening} from './listening.js';
 import {validSpeech,spokenFollowup,compareSpokenTurns} from './spoken-evidence.js';
+import {reportLines} from './student-report.js';
 export { SCENARIOS } from './examples.js';
 export { COURSES, CRITERIA_FIELDS, SKILLS, PLACEMENT_CRITERIA, canonicalCourse, CASE_CRITERIA_SOURCE } from './criteria.js';
 
@@ -142,10 +143,32 @@ export function respond(session,{kind='typed',sampleId,text,atMs,speech}={}) {
   // Preserve a useful final simple question and cap every path, including mixed inputs.
   if(next.turns.length>=MAX_TURNS) nextId=null;
   if(next.turns.length===MAX_TURNS-1&&nextId&&nextId!=='future') nextId='future';
+  // Kind early finish: two "unfamiliar" answers in a row end the conversation, so a student
+  // who hasn't learned a tense isn't then asked the harder questions that build on it.
+  const earlyFinish=unfamiliarRun(next.turns);
+  if(earlyFinish){nextId=null;next.earlyFinish=earlyFinish;}
   next.complete=!nextId;
   next.reason=next.complete?'finished':null;
   next.currentPrompt=nextId?promptSnapshot(nextId,reason):null;
   return next;
+}
+
+const UNFAMILIAR=new Set(['unknown','not-learned']);
+// Returns the early-finish record when the last two answers were both "unfamiliar".
+// Question numbers count from 1, the way the student and the teacher see them.
+export function unfamiliarRun(turns) {
+  const last=turns.at(-1), before=turns.at(-2);
+  if(!last||!before||!UNFAMILIAR.has(last.kind)||!UNFAMILIAR.has(before.kind)) return null;
+  return {reason:'two-unfamiliar',questions:[turns.length-1,turns.length],promptIds:[before.promptId,last.promptId]};
+}
+
+// One plain sentence for the teacher's record, or '' when the conversation didn't end early.
+export function earlyFinishNote(session) {
+  const early=session?.earlyFinish;
+  if(early?.reason!=='two-unfamiliar'||!Array.isArray(early.questions)) return '';
+  const [first,second]=early.questions;
+  const focus=early.questions.map(n=>session.turns?.[n-1]?.focus).filter(Boolean);
+  return `The conversation ended early: the student said questions ${first} and ${second} were unfamiliar${focus.length?` (${focus.join(' · ')})`:''}, so the guide thanked them and finished. Later, harder questions were not asked.`;
 }
 
 export function finishSession(session,reason='ended') {
@@ -241,6 +264,7 @@ export function assessSession(session) {
   if(evidence.some(e=>e.source==='unassessed'))gaps.unshift('Some answers have no assessed language evidence.');
   if(!consistentCriteria&&!review.noPriorExperienceConfirmed)gaps.unshift('All four language criteria need explicit, consistently sourced observations; unknown is not low ability.');
   if(!s.complete||s.reason!=='finished')gaps.unshift('The conversation did not finish its full question sequence. Any criteria below are separately entered observations.');
+  if(earlyFinishNote(s))gaps.unshift(earlyFinishNote(s));
   let summary='No course comparison yet. Add explicit qualitative criteria; missing observations do not imply Spanish 1.';
   if(suggestedCourse==='Spanish 1')summary='Spanish 1 matches the teacher’s explicit confirmation of no previous experience. This is a qualitative starting point, not a validated placement.';
   else if(suggestedCourse)summary=`${suggestedCourse} matches ${criteriaSource==='teacher'?'the teacher-entered':'the authored example'} qualitative criteria. ${suggestedCourse==='Spanish 4–5 review'?'The supplied language descriptions cannot select Spanish 4 versus Spanish 5. ':''}This is a comparison, not a validated placement; review prior coursework and other skills before a final decision.`;
@@ -309,11 +333,13 @@ export function exportReport(session) {
     'Case H · Conversation review',
     `Learner: ${s.learner?.name||'Practice learner'}`,`Date: ${s.createdAt}`,
     `Mode: ${s.mode==='demo'?'Guided simulated example':'Local practice'}`,`Evidence: ${a.label}`,'',
+    ...(reportLines(s.learner.studentReport).length?['Reported by the student',...reportLines(s.learner.studentReport).map(([label,value])=>`${label}: ${value}`),'']:[]),
     'Prior coursework and context',`Years of study: ${coursework.years??'Not recorded'}`,
     `Prior courses: ${coursework.priorCourses||'Not recorded'}`,`Highest prior course: ${coursework.highestCourse||'Not recorded'}`,
     `Learning setting: ${coursework.learningSetting||'Not recorded'}`,`Transcript/coursework summary: ${coursework.transcriptSummary||'Not recorded'}`,
     `Context review status: ${review.context.status}`,`No previous experience confirmed by teacher: ${review.noPriorExperienceConfirmed?'Yes':'No'}`,
     `Repeat/lower-course rationale: ${review.context.repeatRationale||'Not recorded'}`,...a.contextFlags.map(flag=>`- ${flag}`),'',
+    ...(earlyFinishNote(s)?[earlyFinishNote(s),'']:[]),
     'Assessment conditions',...conditionLines(s.conditions),
     ...(a.spoken?['Independent local speech comparison: '+(a.spoken.course||'More evidence needed'),
       'Provisional phrase rules. A faculty member must review the original recording.',

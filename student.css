@@ -145,6 +145,26 @@ html.student-placement{scroll-behavior:auto}
 .step-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:24px}
 .student-site .stu-warning{margin:14px 0;padding:10px 14px;background:var(--pf-white);border-left:3px solid var(--pf-warn);font-size:14px;color:var(--pf-ink)}
 
+/* About you: one white sheet, split by rules, before the device check */
+.about-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:28px 0 0;background:var(--pf-white);border:1px solid var(--pf-line-paper)}
+.about-field{min-width:0;margin:0;padding:22px 28px 24px;border:0;border-bottom:1px solid var(--pf-line)}
+.about-field:nth-child(odd):not(.about-home){border-right:1px solid var(--pf-line)}
+.about-home{grid-column:1/-1;border-bottom:0}
+.about-field>label,.about-home legend{display:block;margin-bottom:10px;padding:0;font-weight:600;line-height:1.45;color:var(--pf-heading)}
+.about-optional{font-weight:400;color:var(--pf-muted)}
+.about-field[aria-invalid="true"] legend,.about-field:has([aria-invalid="true"])>label{color:var(--pf-heading)}
+.about-field [aria-invalid="true"]{border-color:var(--pf-warn)}
+.about-choices{display:flex;flex-wrap:wrap;gap:10px 28px}
+.about-choice{display:flex;align-items:center;gap:10px;min-height:44px;padding-right:6px;font-size:15px;color:var(--pf-ink);cursor:pointer}
+.about-choice input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--pf-crimson)}
+.student-site .about-error{margin:10px 0 0;padding:6px 12px}
+.about-note>p:not(.student-lead){margin-top:14px;max-width:64ch;font-size:15px;color:var(--pf-ink)}
+.about-note .about-anyway{font-weight:600}
+.early-note{margin-top:12px}
+/* The kind early finish: while the guide says thanks, only the words stay on the panel. */
+.student-interview.is-thanking .student-play-actions,.student-interview.is-thanking .hearing-issue,
+.student-interview.is-thanking #send-reply,.student-interview.is-thanking .skip-answer{display:none}
+
 /* The conversation as a video call. The guide fills most of the stage; the student's camera
    is a tile beside it. Captions sit under the guide. On a phone the tiles stack. */
 .interview-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:20px}
@@ -230,6 +250,9 @@ html.student-placement{scroll-behavior:auto}
   .student-answer{border-left:0;border-top:1px solid var(--pf-line)}
 }
 @media (max-width:680px){
+  .about-form{grid-template-columns:1fr}
+  .about-field:nth-child(odd):not(.about-home){border-right:0}
+  .about-field{padding:18px 18px 20px}
   .student-site{font-size:15px}
   /* Keep Help on the first row of the header; its word stays for screen readers. */
   .student-header{flex-wrap:nowrap;align-items:center}
@@ -292,6 +315,9 @@ html.student-placement{scroll-behavior:auto}
   .guide-option-text{padding-inline:6px}
   .guide-option-mark{padding-inline:6px}
   .guide-greeting{padding-inline:12px}
+  /* Five steps (About you added) still fit on one line at 320 px. */
+  .placement-progress li{gap:4px}
+  .placement-progress li+li::before{min-width:4px;margin:0 2px 0 0}
 }
 @media (prefers-reduced-motion:reduce){
   .student-site *,.student-site *::before,.student-site *::after{animation:none!important;transition:none!important}

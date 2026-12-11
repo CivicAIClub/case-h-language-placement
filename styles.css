@@ -609,3 +609,11 @@
 @media (prefers-reduced-motion:reduce){
   .button,.text-button,.nav-item{transition:none}
 }
+
+/* Teacher review: the student's own "About you" answers, kept apart from faculty-entered coursework */
+.student-report{margin:0 0 22px;padding:16px 18px 4px;background:var(--pf-paper);border:1px solid var(--pf-line-paper);border-left:3px solid var(--pf-ink)}
+.student-report-title{margin:0 0 10px;font-family:var(--pf-sans);font-size:var(--pf-label-size);font-weight:600;letter-spacing:var(--pf-label-spacing);text-transform:uppercase;color:var(--pf-ink)}
+.student-report-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 24px;margin:0}
+.student-report-list dt{font-size:12px;color:var(--pf-muted)}
+.student-report-list dd{margin:2px 0 0;font-size:14px;font-weight:500;color:var(--pf-heading);overflow-wrap:anywhere}
+@media (max-width:680px){.student-report-list{grid-template-columns:1fr}}

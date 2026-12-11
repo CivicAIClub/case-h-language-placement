@@ -1,10 +1,11 @@
 import {referenceFor, studentReceipt, studentQuestionKey, studentTextVisible} from './student-attempt.js';
 import {readyForListeningReply} from './listening.js';
 import {STUDENT_GUIDES, studentGuide, GUIDE_STATUS} from './student-call.js';
+import {YEAR_OPTIONS, LAST_COURSE_OPTIONS, HOME_OPTIONS, SCHOOL_MAX} from './student-report.js';
 
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
-const stepNames = ['Welcome','Device check','Conversation','Finish'];
-const stepFor = {intake:0, setup:1, conversation:2, recovery:2, resume:2, saving:3, complete:3};
+const stepNames = ['Welcome','About you','Device check','Conversation','Finish'];
+const stepFor = {intake:0, about:1, setup:2, conversation:3, recovery:3, resume:3, saving:4, complete:4};
 const soundBars = '<span class="sound-bars" aria-hidden="true"><i></i><i></i><i></i></span>';
 const capital = text => text.charAt(0).toUpperCase() + text.slice(1);
 
@@ -81,7 +82,7 @@ export function studentWelcome(icon, invitation, publicDemo = false, chosen) {
     <p class="student-lead">${publicDemo ? 'Try a practice conversation in Spanish with a guide you choose. Your recording and answers stay in this browser.' : 'Have a short video conversation in Spanish with a guide you choose. It helps your teacher find a class that fits what you already know.'}</p>
     <ul class="welcome-facts"><li>${icon('clock')}<span>Up to 4 minutes</span></li><li>${icon('mic')}<span>Speaking and listening</span></li></ul></div>
     ${guidePicker(guide.id)}
-    <div class="welcome-start"><div class="welcome-start-row"><button class="stu-primary" data-action="start-intake">Check my devices ${icon('arrow')}</button>
+    <div class="welcome-start"><div class="welcome-start-row"><button class="stu-primary" data-action="start-intake">Get started ${icon('arrow')}</button>
     <p class="welcome-with">You’ll talk with <strong data-guide-lead>${guide.name}</strong>.</p></div>
     ${publicDemo ? '<a href="/studio" class="sample-link">Explore a fictional example without recording</a>' : ''}</div></section>
     <section class="student-before" aria-labelledby="before-title"><h2 id="before-title">Before you begin</h2>
@@ -109,7 +110,73 @@ export function studentDeviceCheck(state, icon, resume = false, chosen) {
     ${state.storageWarning || state.recordingWarning ? `<p class="stu-warning" role="status">${escape(state.storageWarning || state.recordingWarning)}</p>` : ''}
     ${state.serviceReady ? '' : '<button class="stu-secondary" data-action="student-reconnect">Check connection</button>'}
     <div class="step-actions"><button class="stu-primary" data-action="${resume ? 'begin-resume' : 'begin-session'}" ${ready && consent && state.serviceReady ? '' : 'disabled'}>${start} ${icon('arrow')}</button>
-    <button class="stu-link" data-action="${resume ? 'open-recovery' : 'nav'}" ${resume ? 'data-id="'+escape(state.recoveryId)+'"' : 'data-route="intake"'}>${resume ? 'Back to saved conversation' : 'Back to welcome'}</button></div></section>`;
+    <button class="stu-link" data-action="${resume ? 'open-recovery' : 'nav'}" ${resume ? 'data-id="'+escape(state.recoveryId)+'"' : 'data-route="about"'}>${resume ? 'Back to saved conversation' : 'Back to About you'}</button></div></section>`;
+}
+
+const ABOUT_ERRORS = {
+  years:'Choose how many years of Spanish classes you’ve had.',
+  lastCourse:'Choose the last Spanish course you finished.',
+  homeSpanish:'Choose whether you speak Spanish at home.'
+};
+function choiceList(options, value) {
+  return options.map(option => `<option value="${option.value}" ${String(value ?? '') === option.value ? 'selected' : ''}>${option.label}</option>`).join('');
+}
+function aboutError(field, missing) {
+  return missing.includes(field) ? `<p class="stu-warning about-error" id="about-${field}-error">${ABOUT_ERRORS[field]}</p>` : '';
+}
+function invalid(field, missing) {
+  return missing.includes(field) ? `aria-invalid="true" aria-describedby="about-${field}-error"` : '';
+}
+
+// "About you": a short step before the device check. Not a <form>, so Enter in the school
+// box can never submit the page and put the answers in the address bar.
+export function studentAbout(icon, {draft = {}, missing = [], note = false} = {}) {
+  if (note) {
+    return `<section class="student-step about-note"><h1>You’ll start in Spanish 1</h1>
+      <p class="student-lead">Thanks for telling us. Spanish 1 is made for students who are new to Spanish, so you don’t need to have the conversation. A Spanish teacher confirms every placement.</p>
+      <p>You can close this page now. If you’d still like to try the conversation, you’re welcome to.</p>
+      <div class="step-actions"><button class="stu-link about-anyway" data-action="about-anyway">Have the conversation anyway ${icon('arrow')}</button>
+      <button class="stu-link" data-action="about-change">Change my answers</button></div></section>`;
+  }
+  return `<section class="student-step about-step"><h1>About you</h1>
+    <p class="student-lead">A few quick questions about your Spanish so far. Your teacher sees your answers next to your conversation.</p>
+    ${missing.length ? `<p class="stu-warning" role="alert">Answer the questions marked below to continue.</p>` : ''}
+    <div class="about-form" role="group" aria-label="About you">
+      <div class="about-field"><label for="about-years">Years of Spanish classes</label>
+        <select class="pf-select" id="about-years" name="years" ${invalid('years', missing)}><option value="">Choose one</option>${choiceList(YEAR_OPTIONS, draft.years)}</select>${aboutError('years', missing)}</div>
+      <div class="about-field"><label for="about-course">Last Spanish course you finished</label>
+        <select class="pf-select" id="about-course" name="lastCourse" ${invalid('lastCourse', missing)}><option value="">Choose one</option>${choiceList(LAST_COURSE_OPTIONS, draft.lastCourse)}</select>${aboutError('lastCourse', missing)}</div>
+      <div class="about-field"><label for="about-school">Your last school <span class="about-optional">(optional)</span></label>
+        <input class="pf-input" id="about-school" name="lastSchool" maxlength="${SCHOOL_MAX}" autocomplete="off" value="${escape(draft.lastSchool)}"></div>
+      <fieldset class="about-field about-home" ${invalid('homeSpanish', missing)}><legend>Do you speak Spanish at home?</legend>
+        <div class="about-choices">${HOME_OPTIONS.map(option => `<label class="about-choice"><input type="radio" name="homeSpanish" value="${option.value}" ${draft.homeSpanish === option.value ? 'checked' : ''}><span>${option.label}</span></label>`).join('')}</div>
+        ${aboutError('homeSpanish', missing)}</fieldset>
+    </div>
+    <div class="step-actions"><button class="stu-primary" data-action="about-continue">Continue ${icon('arrow')}</button>
+    <button class="stu-link" data-action="nav" data-route="intake">Back to welcome</button></div></section>`;
+}
+
+// The kind early finish: the guide thanks the student for a moment before the finish screen.
+export const EARLY_THANKS = '¡Muchas gracias por tu tiempo! Hasta pronto.';
+export function updateStudentThanks(root) {
+  if (!root) return;
+  const caption = document.getElementById('student-question-text');
+  if (caption && caption.dataset.thanks !== 'true') {
+    caption.dataset.thanks = 'true';
+    caption.innerHTML = `<p lang="es">${escape(EARLY_THANKS)}</p>`;
+  }
+  if (caption) caption.hidden = false;
+  const status = root.querySelector('#guide-status');
+  if (status) { setText(status.lastElementChild, 'Saying thanks'); status.classList.remove('is-speaking'); }
+  // The question and answer controls step aside: there is nothing left to answer.
+  root.classList.add('is-thanking');
+  setText(root.querySelector('#question-number'), 'All done');
+  const title = root.querySelector('#student-prompt-title');
+  if (title) { setText(title, 'Thank you'); title.removeAttribute('lang'); }
+  setText(root.querySelector('.question-instruction'), 'Your conversation is finishing. Your answers are being saved.');
+  setText(root.querySelector('.student-answer h3'), 'Nothing more to answer');
+  setText(root.querySelector('#answer-guidance'), 'You’ll see the finish screen in a moment.');
+  for (const button of root.querySelectorAll('.call-panel button, .skip-answer button, .interview-foot button')) button.disabled = true;
 }
 
 // The conversation as a video call: the guide fills most of the stage, the student's own
@@ -239,7 +306,7 @@ export function studentComplete(state, icon, confirmed, recoveryPending, chosen)
   }
   return `<section class="student-result ${pending ? '' : 'student-result--guide'}">${pending ? `<div class="result-icon pending">${icon('clock')}</div>` :
     `<figure class="result-guide">${guideSlot(guide.id, 'goodbye', 'result-guide-art')}<figcaption><span class="call-name">${guide.name}</span><span lang="es">¡Hasta pronto!</span></figcaption></figure>`}
-    <div class="result-body"><h1>${receipt.title}</h1><p class="student-lead">${receipt.message}</p>
+    <div class="result-body"><h1>${receipt.title}</h1>${s.earlyFinish && !pending ? `<p class="student-lead early-note">You told ${guide.name} that two questions in a row were new to you, so ${guide.name} stopped there instead of asking harder ones. That’s completely fine, and it helps your teacher find the right class.</p>` : ''}<p class="student-lead">${receipt.message}</p>
     ${!pending ? `<dl class="receipt-line"><div><dt>Placement reference</dt><dd>${escape(referenceFor(s.id))}</dd></div><div><dt>Answers saved</dt><dd>${s.turns.length}</dd></div></dl>
     <p>${state.publicDemo ? '<a href="/studio">Open the studio to review this practice attempt</a>' : 'Your teacher will consider your conversation and your prior coursework. Your course is decided after that review.'}</p>
     ${state.invitationId ? '' : '<button class="stu-secondary" data-action="student-new">Return to welcome</button>'}` : '<button class="stu-primary" data-action="student-retry-save">Check saved recording</button>'}</div></section>`;
