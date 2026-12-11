@@ -248,7 +248,7 @@ export function createAppServer({dataDir = path.join(root,'local-data'),speech=c
       }
       if (!allowedMethod(req,res,['GET','HEAD'])) return;
       if (['/','/studio','/studio/'].includes(name)) name = '/index.html';
-      if (!facultyFiles.has(name) && !listeningPaths.has(name) && !(/^\/(index\.html|styles\.css|student\.css|src\/[a-z0-9-]+\.js|assets\/[a-z0-9-]+\.(svg|woff2))$/i.test(name))) throw problem(404,'Not found.');
+      if (!facultyFiles.has(name) && !listeningPaths.has(name) && !(/^\/(index\.html|styles\.css|student\.css|pomfret\.css|src\/[a-z0-9-]+\.js|assets\/(fonts\/)?[a-z0-9-]+\.(svg|woff2))$/i.test(name))) throw problem(404,'Not found.');
       try {
         const filename = await realpath(path.join(root,name));
         if (!filename.startsWith(root+path.sep)) throw new Error('Outside app');
