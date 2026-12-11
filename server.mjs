@@ -9,10 +9,14 @@ import {createOfflineSpeech,MAX_SPEECH_BYTES} from './offline-speech.mjs';
 import {FACULTY_CASES,facultyAudioPath} from './src/faculty-cases.js';
 import {STUDENT_PROMPTS,solAudioUrl} from './src/student-audio.js';
 import {isStudentId} from './src/student-attempt.js';
+import {GUIDE_PAGE_FILES,guideVoicePaths} from './src/guides/files.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const listeningPaths=new Set([...LISTENING_ACTIVITIES.map(activity=>listeningAudioUrl(activity.id)),GARDEN_COMPARISON_AUDIO,...FACULTY_CASES.map(c=>facultyAudioPath(c.id)),...['greeting',...STUDENT_PROMPTS.keys()].map(solAudioUrl)]);
 const facultyFiles=new Set(['/faculty-review.html','/faculty-review.css','/exports/pablo-placement-review.html']);
+// The guide sheet (guides.html), its modules in src/guides/ and each guide's own voice clips.
+for(const file of GUIDE_PAGE_FILES)facultyFiles.add(file);
+for(const clip of guideVoicePaths())listeningPaths.add(clip);
 const JSON_LIMIT = 1024 * 1024;
 const mime = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2'};
 

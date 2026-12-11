@@ -1,0 +1,55 @@
+/*
+  The guide component (any element passed to createGuide) and the guides.html sheet.
+  Colors come from pomfret.css. The guide artwork carries its own colors and wall.
+*/
+
+/* The component. The artwork keeps the guide's head and shoulders in view at any size,
+   anchored to the bottom like a person on a video call; the wall fills the rest. */
+.guide{position:relative;overflow:hidden;contain:layout paint;isolation:isolate}
+.guide-art{display:block;width:100%;height:100%;overflow:visible}
+
+/* The sheet page */
+.guides-main{max-width:1320px;margin:0 auto;padding:40px var(--pf-gutter) 64px;display:grid;gap:48px}
+.guides-intro{display:grid;gap:14px;max-width:760px}
+.guides-intro p{font-size:16px}
+
+.guides-player{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr)}
+.guides-player>*+*{border-top:0;border-left:1px solid var(--pf-line)}
+.guides-player-stage{display:grid;grid-template-rows:auto auto}
+.guides-player-guide{aspect-ratio:16/10;width:100%}
+.guides-caption{max-width:none;min-height:3.2em;padding:16px 24px;border-top:1px solid var(--pf-line);font-size:18px;line-height:1.45;color:var(--pf-heading)}
+.guides-player-controls{display:flex;flex-direction:column;gap:14px;padding:24px}
+.guides-player-buttons{display:flex;flex-wrap:wrap;gap:12px}
+.guides-choice{margin:0;padding:0;border:0;min-width:0}
+.guides-choice-options{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--pf-ink)}
+.guides-choice-option{min-height:44px;padding:8px 10px;border:0;border-radius:0;background:var(--pf-white);font-family:var(--pf-serif);font-size:20px;line-height:1.1;color:var(--pf-heading)}
+.guides-choice-option+.guides-choice-option{border-left:1px solid var(--pf-ink)}
+.guides-choice-option[aria-pressed="true"]{background:var(--pf-ink);color:var(--pf-on-dark)}
+
+.guides-sheet,.guides-still,.guides-mouths{display:grid;gap:8px}
+.guides-mouth-row{margin-top:14px}
+/* Mouth chart: zoom in on the face so the mouth is easy to compare. */
+.guides-tile--mouth .guides-tile-art{aspect-ratio:1}
+.guides-tile--mouth .guide-art{transform:scale(2.1);transform-origin:50% 56%}
+.guides-row{display:grid;gap:14px;padding:20px 0 28px;border-bottom:1px solid var(--pf-line-paper)}
+.guides-row-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px}
+.guides-row-head .pf-label{color:var(--pf-muted)}
+.guides-row-tiles{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}
+.guides-tile{margin:0;display:grid;gap:8px;min-width:0}
+.guides-tile-art{aspect-ratio:1;width:100%;border:1px solid var(--pf-line-paper);background:var(--pf-white)}
+.guides-tile--extra .guides-tile-art{outline:1px dashed var(--pf-line-paper);outline-offset:3px}
+.guides-tile figcaption{color:var(--pf-ink)}
+.guides-still-row{display:grid;grid-template-columns:repeat(3,minmax(0,200px));gap:10px;margin-top:12px}
+
+@media (max-width:1100px){
+  .guides-row-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media (max-width:760px){
+  .guides-player{grid-template-columns:1fr}
+  .guides-player>*+*{border-left:0;border-top:1px solid var(--pf-line)}
+  .guides-player-guide{aspect-ratio:4/3}
+  .guides-row-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .guides-still-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .guides-caption{font-size:17px;padding:14px 16px}
+  .guides-player-controls{padding:18px 16px}
+}
