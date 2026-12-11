@@ -1,5 +1,12 @@
 # Case H agent guide
 
+## Status (as of December 11, 2026)
+
+- **Shipped:** first meeting held October 21, 2026, and the department's materials arrived. The Habla prototype was merged on December 8, 2026 (#4), with the updated rules (#5) and the IT brief rewritten as pilot decisions plus two requests (#6).
+- **Open:** no open pull requests. The Phase 1 definition of done is not written yet.
+- **Next:** write the Phase 1 definition of done after Pablo reviews the practice interviews, then prepare the student pilot.
+- **Waiting on:** Pablo's review of the six practice interviews and his answers on Spanish 4 vs. 5 and honors; the IT office for Pomfret sign-in for the app and the Shared Drive for recordings.
+
 ## Purpose
 
 This project supports spoken Spanish placement for incoming Pomfret students for Pablo Montoro Alonso in the World Languages Department. A Spanish teacher keeps the final placement decision after reviewing the recorded conversation.
@@ -7,7 +14,6 @@ This project supports spoken Spanish placement for incoming Pomfret students for
 ## Project rules and open decisions
 
 - Read `README.md`, `PRODUCT.md` and `.cursor/rules/case-h-language-placement.mdc` before working here.
-- Status: the first meeting was held October 21, 2026, and the department's materials have arrived. The Habla prototype was merged on December 8, 2026 (pull request #4). It is waiting on Pablo's review of the six practice interviews, his answers on Spanish 4 vs. 5 and honors, and two setup steps from the IT office.
 - Use conversation only, with no written test. The planned tool records each conversation and suggests a level. A Spanish teacher reviews every recording and makes the placement decision; decisions stay with the department.
 - Keep results in one place other Spanish teachers can open. Plan for about 30 to 40 incoming students each summer, covering Spanish 1 through Advanced Spanish Literature and Culture, including honors courses.
 - The prototype uses plain HTML, CSS and browser ES modules with a zero-dependency Node 22 server on 127.0.0.1, and optional on-device `whisper-cli`. The pilot decisions are made and listed in `IT_PRIVACY_AND_AI_PROPOSAL.md`: Pomfret Google sign-in, recordings only in a Pomfret-owned Shared Drive and deleted after fall add/drop, and no student audio or video sent to an outside AI company. Only two things need the IT office: allowing Pomfret sign-in for the app, and the Shared Drive. Record any change to these decisions in that file, the README and the project rule.
