@@ -1,9 +1,11 @@
-// Checks for the student site (Case H task 3). Run with the app started (npm start):
+// Checks for the student site (Case H tasks 3 and 4). Run with the app started (npm start):
 //   node qa/upgrade/student-check.cjs [http://127.0.0.1:4371]
 // Uses the Playwright and Chromium installed on the machine (not a project dependency), with a
 // fake camera and microphone. Goes from welcome to the finish screen with each guide at
 // 1440×900 and 390×844, saves a screenshot of every screen to qa/upgrade/, then checks a
-// blocked-sound start, reduced motion, and 320 px wide. Exits 1 if a check fails.
+// blocked-sound start, reduced motion, and 320 px wide. Task 4 adds the About you step (with
+// its Spanish 1 note) and the kind early finish after two unfamiliar answers in a row, and the
+// teacher review that shows both. Exits 1 if a check fails.
 const {chromium} = require('playwright');
 const path = require('node:path');
 const base = process.argv[2] || 'http://127.0.0.1:4371';
@@ -35,8 +37,21 @@ async function toConversation(page, guideId) {
   return page;
 }
 
-async function deviceCheck(page) {
+// About you, with a typical student's answers unless others are given. Fake data only.
+const TYPICAL = {years: '2', lastCourse: 'Spanish 2', lastSchool: 'Invented Middle School', homeSpanish: 'sometimes'};
+async function aboutYou(page, answers = TYPICAL, shot) {
+  await page.waitForSelector('.about-form');
+  await page.selectOption('#about-years', answers.years);
+  await page.selectOption('#about-course', answers.lastCourse);
+  await page.fill('#about-school', answers.lastSchool);
+  await page.check(`input[name="homeSpanish"][value="${answers.homeSpanish}"]`);
+  if (shot) await page.screenshot({path: out(shot), fullPage: true});
+  await page.click('[data-action="about-continue"]');
+}
+
+async function deviceCheck(page, {about = TYPICAL, shot} = {}) {
   await page.click('[data-action="start-intake"]');
+  await aboutYou(page, about, shot);
   await page.click('[data-action="enable-media"]');
   await page.waitForSelector('#record-consent');
   await page.check('#record-consent');
@@ -102,7 +117,7 @@ async function fullRun(browser, width, height, guideId, name) {
   check(greeter === 'speaking', `${width} ${name}: the chosen guide lip syncs its greeting on the welcome screen (${greeter})`);
   await page.screenshot({path: out(shotName('1-welcome')), fullPage: width < 800});
   await page.click('[data-action="play-greeting"]');
-  await deviceCheck(page);
+  await deviceCheck(page, {shot: shotName('1b-about-you')});
   await page.screenshot({path: out(shotName('2-device-check')), fullPage: width < 800});
   await startCall(page);
   check(await page.$eval('.student-interview h1', el => el.textContent) === 'Conversation with ' + name, `${width} ${name}: the call is with ${name}`);
@@ -151,6 +166,8 @@ async function fullRun(browser, width, height, guideId, name) {
     return null;
   });
   check(saved?.conditions?.guide === guideId, `${width} ${name}: the attempt saved the guide (${saved?.conditions?.guide})`);
+  check(saved?.learner?.studentReport?.lastCourse === 'Spanish 2' && saved.learner.studentReport.homeSpanish === 'sometimes', `${width} ${name}: the attempt saved About you (${JSON.stringify(saved?.learner?.studentReport)})`);
+  check(!saved?.earlyFinish, `${width} ${name}: one unfamiliar answer does not end the call early`);
   check(['speaking', 'listening', 'thinking', 'encouraging'].every(s => states.includes(s)), `${width} ${name}: guide states seen on the call: ${states.filter((s, i) => states.indexOf(s) === i).join(', ')}`);
   check(problems.length === 0, `${width} ${name}: no console errors${problems.length ? ': ' + problems.join(' | ') : ''}`);
   check(outside.length === 0, `${width} ${name}: no request outside ${origin}${outside.length ? ': ' + outside.join(' ') : ''}`);
@@ -213,7 +230,7 @@ async function narrowRun(browser) {
     const result = await page.evaluate(() => {
       const wide = document.documentElement.scrollWidth;
       const small = [];
-      for (const el of document.querySelectorAll('button, summary, .guide-option, .record-permission label, a.sample-link, .student-result a')) {
+      for (const el of document.querySelectorAll('button, summary, select, input.pf-input, .about-choice, .guide-option, .record-permission label, a.sample-link, .student-result a')) {
         const box = el.getBoundingClientRect();
         if (!box.width || !box.height || el.closest('dialog:not([open])') || el.closest('[hidden]')) continue;
         if (box.height < 44) small.push(`${el.className || el.tagName} "${el.textContent.trim().slice(0, 30)}" ${Math.round(box.height)}px`);
@@ -232,7 +249,25 @@ async function narrowRun(browser) {
   await page.click('[data-action="student-help"]');
   await measure('help');
   await page.click('.student-close');
-  await deviceCheck(page);
+  await page.click('[data-action="start-intake"]');
+  await page.waitForSelector('.about-form');
+  await page.click('[data-action="about-continue"]');
+  await measure('about-you-missing');
+  await page.selectOption('#about-years', '0');
+  await page.selectOption('#about-course', 'none');
+  await page.check('input[name="homeSpanish"][value="no"]');
+  await page.click('[data-action="about-continue"]');
+  await page.waitForSelector('.about-note');
+  await measure('about-spanish-1');
+  await page.click('[data-action="about-change"]');
+  await page.waitForSelector('.about-form');
+  await measure('about-you');
+  await page.check('input[name="homeSpanish"][value="yes"]');
+  await page.click('[data-action="about-continue"]');
+  await page.click('[data-action="enable-media"]');
+  await page.waitForSelector('#record-consent');
+  await page.check('#record-consent');
+  await page.waitForTimeout(700);
   await measure('device-check');
   await startCall(page);
   await page.waitForFunction(() => document.querySelector('#student-play')?.dataset.symbol === 'stop', null, {timeout: 9000});
@@ -246,6 +281,111 @@ async function narrowRun(browser) {
   await page.waitForTimeout(600);
   await measure('finish');
   check(problems.length === 0, `320 px: no console errors${problems.length ? ': ' + problems.join(' | ') : ''}`);
+  await context.close();
+}
+
+// About you: missing answers are named, and a student with no classes and no Spanish at home
+// sees a kind Spanish 1 note with a link to have the conversation anyway.
+async function aboutRun(browser, width, height) {
+  const {context, page, problems, outside} = await openPage(browser, width, height);
+  await toConversation(page, 'sol');
+  await page.click('[data-action="start-intake"]');
+  await page.waitForSelector('.about-form');
+  const step = await page.$eval('.placement-progress [aria-current="step"] .step-name', el => el.textContent);
+  check(step === 'About you', `${width} about: About you is its own step before the device check (${step})`);
+  await page.click('[data-action="about-continue"]');
+  const invalid = await page.$$eval('[aria-invalid="true"]', els => els.map(el => el.id || el.tagName));
+  const focused = await page.evaluate(() => document.activeElement?.id);
+  check(invalid.length === 3, `${width} about: Continue with no answers marks three questions (${invalid.join(', ')})`);
+  check(focused === 'about-years', `${width} about: focus moves to the first missing answer (${focused})`);
+  check(await page.$('.device-grid') === null, `${width} about: the device check waits for the answers`);
+  await page.screenshot({path: out(`student-about-missing-${width}.png`), fullPage: true});
+  await page.fill('#about-school', 'Invented School');
+  await page.press('#about-school', 'Enter');
+  await page.waitForTimeout(300);
+  check(!new URL(page.url()).search, `${width} about: Enter in the school box doesn't put answers in the address (${page.url()})`);
+  await page.selectOption('#about-years', '0');
+  await page.selectOption('#about-course', 'none');
+  await page.check('input[name="homeSpanish"][value="no"]');
+  await page.reload({waitUntil: 'networkidle'});
+  await page.click('[data-action="start-intake"]');
+  await page.waitForSelector('.about-form');
+  const kept = await page.evaluate(() => [document.querySelector('#about-years').value, document.querySelector('#about-school').value, document.querySelector('input[name="homeSpanish"]:checked')?.value]);
+  check(kept.join('|') === '0|Invented School|no', `${width} about: a reload keeps the answers in this tab (${kept.join('|')})`);
+  await page.click('[data-action="about-continue"]');
+  await page.waitForSelector('.about-note');
+  const note = await page.$eval('.about-note h1', el => el.textContent);
+  check(note === 'You’ll start in Spanish 1', `${width} about: a student with no classes and no Spanish at home sees the Spanish 1 note ("${note}")`);
+  await page.screenshot({path: out(`student-about-spanish-1-${width}.png`), fullPage: true});
+  await page.click('[data-action="about-anyway"]');
+  await page.waitForSelector('.device-grid');
+  check(true, `${width} about: Have the conversation anyway opens the device check`);
+  await page.click('[data-action="nav"][data-route="about"]');
+  await page.waitForSelector('.about-note, .about-form');
+  check(problems.length === 0, `${width} about: no console errors${problems.length ? ': ' + problems.join(' | ') : ''}`);
+  check(outside.length === 0, `${width} about: no request outside ${origin}${outside.length ? ': ' + outside.join(' ') : ''}`);
+  await context.close();
+}
+
+// The kind early finish: after two unfamiliar answers in a row the guide thanks the student and
+// the call goes to the finish screen. The teacher review says where it ended and shows About you.
+async function earlyRun(browser, width, height) {
+  const {context, page, problems, outside} = await openPage(browser, width, height);
+  await toConversation(page, 'luna');
+  await deviceCheck(page, {about: {years: '1', lastCourse: 'Spanish 1', lastSchool: 'Invented Day School', homeSpanish: 'no'}});
+  await startCall(page);
+  const label = `${width} early finish`;
+  const first = await answer(page, {label: label + ' question 1'});
+  await page.waitForFunction(previous => document.querySelector('.student-interview')?.dataset.question !== previous, first, {timeout: 12000});
+  const second = await answer(page, {label: label + ' question 2', unfamiliar: true});
+  await page.waitForFunction(previous => document.querySelector('.student-interview')?.dataset.question !== previous, second, {timeout: 12000});
+  check(await page.$('.student-interview #student-play') !== null, `${label}: one unfamiliar answer keeps the call going`);
+  await page.waitForFunction(() => document.querySelector('#student-play')?.dataset.symbol === 'stop', null, {timeout: 9000});
+  await page.click('#student-play');
+  await page.waitForTimeout(250);
+  await page.click('[data-action="not-learned"]');
+  await page.waitForFunction(() => /Saying thanks/.test(document.querySelector('#guide-status')?.textContent || ''), null, {timeout: 5000});
+  const thanks = await page.evaluate(() => ({caption: document.querySelector('#student-question-text')?.textContent || '', state: document.querySelector('.call-guide')?.dataset.guideState, hidden: document.querySelector('#student-question-text')?.hidden}));
+  check(/Muchas gracias/.test(thanks.caption) && !thanks.hidden, `${label}: the guide thanks the student ("${thanks.caption.trim()}")`);
+  check(thanks.state === 'encouraging', `${label}: with a kind smile (${thanks.state})`);
+  const leftover = await page.$$eval('.student-interview #send-reply, .student-interview .skip-answer button', els => els.filter(el => el.getClientRects().length).length);
+  check(leftover === 0, `${label}: no answer buttons stay on screen while the guide says thanks (${leftover})`);
+  await page.screenshot({path: out(`student-early-finish-thanks-${width}.png`)});
+  await page.waitForSelector('.student-result h1', {timeout: 12000});
+  await page.waitForFunction(() => !/Saving/.test(document.querySelector('.student-result h1').textContent), null, {timeout: 20000});
+  await page.waitForTimeout(700);
+  const early = await page.$eval('.early-note', el => el.textContent).catch(() => '');
+  check(/two questions in a row/.test(early), `${label}: the finish screen explains kindly ("${early.slice(0, 60)}…")`);
+  await page.screenshot({path: out(`student-early-finish-${width}.png`), fullPage: width < 800});
+  const id = await page.evaluate(() => sessionStorage.getItem('pomfret-spanish-placement.attempt.v1'));
+  // The teacher review in the studio, on the same browser.
+  await page.goto(base + '/studio', {waitUntil: 'networkidle'});
+  await page.click('.sidebar [data-route="review"]');
+  await page.click(`[data-action="open-review"][data-id="${id}"]`);
+  await page.waitForSelector('.review-detail');
+  const record = await page.$eval('.early-finish', el => el.textContent).catch(() => '');
+  check(/ended early/.test(record) && /questions 2 and 3/.test(record), `${label}: the teacher record says where it ended ("${record.slice(0, 90)}…")`);
+  const reported = await page.$eval('.student-report', el => el.textContent).catch(() => '');
+  check(/Reported by the student/.test(reported) && /Invented Day School/.test(reported), `${label}: teacher review shows About you labeled Reported by the student`);
+  const highest = await page.$eval('[data-review-coursework="highestCourse"]', el => el.value);
+  check(highest === 'Spanish 1', `${label}: the coursework form starts from the student's answer (${highest})`);
+  await page.selectOption('[data-review-coursework="highestCourse"]', 'Spanish 2');
+  await page.waitForTimeout(800);
+  await page.reload({waitUntil: 'networkidle'});
+  await page.click('.sidebar [data-route="review"]');
+  await page.click(`[data-action="open-review"][data-id="${id}"]`);
+  await page.waitForSelector('.review-detail');
+  const edited = await page.$eval('[data-review-coursework="highestCourse"]', el => el.value);
+  check(edited === 'Spanish 2', `${label}: the teacher can still edit it (${edited})`);
+  // The page scrolls smoothly: wait for it to settle before each picture.
+  await page.$eval('#recording-review', el => el.scrollIntoView({block: 'start', behavior: 'instant'}));
+  await page.waitForTimeout(900);
+  await page.screenshot({path: out(`teacher-review-early-finish-${width}.png`)});
+  await page.$eval('#coursework-review', el => el.scrollIntoView({block: 'start', behavior: 'instant'}));
+  await page.waitForTimeout(900);
+  await page.screenshot({path: out(`teacher-review-about-you-${width}.png`)});
+  check(problems.length === 0, `${label}: no console errors${problems.length ? ': ' + problems.join(' | ') : ''}`);
+  check(outside.length === 0, `${label}: no request outside ${origin}${outside.length ? ': ' + outside.join(' ') : ''}`);
   await context.close();
 }
 
@@ -278,6 +418,14 @@ async function studioRun(browser) {
     if (!only || only === 'extras') {
       for (const run of [blockedRun, reducedRun, narrowRun, studioRun]) {
         try { await run(browser); } catch (error) { check(false, `${run.name} stopped: ${error.message.split('\n')[0]}`); }
+      }
+    }
+    // ONLY=task4 runs just the About you and early finish paths.
+    if (!only || only === 'extras' || only === 'task4') {
+      for (const [width, height] of SIZES) {
+        for (const run of [aboutRun, earlyRun]) {
+          try { await run(browser, width, height); } catch (error) { check(false, `${run.name} ${width} stopped: ${error.message.split('\n')[0]}`); }
+        }
       }
     }
   } finally { await browser.close(); }
