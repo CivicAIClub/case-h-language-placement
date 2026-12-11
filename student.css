@@ -139,7 +139,7 @@ html.student-placement{scroll-behavior:auto}
 .speaker-guide{flex:none;width:96px;aspect-ratio:1;border:1px solid var(--pf-line)}
 .device-speaker p{margin:2px 0 2px}
 .device-speaker .stu-link{padding:6px 0}
-.record-permission label{display:flex;align-items:flex-start;gap:12px;font-weight:600;line-height:1.45;color:var(--pf-heading)}
+.record-permission label{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;line-height:1.45;color:var(--pf-heading)}
 .record-permission input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--pf-crimson)}
 .record-permission p{max-width:64ch;margin:6px 0 0 32px}
 .step-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:24px}
