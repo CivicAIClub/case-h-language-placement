@@ -19,7 +19,7 @@ export const rio = {
     eyes:{l:{x:152, y:142, rx:21, ry:24}, r:{x:248, y:142, rx:21, ry:24}, look:{x:6, y:6}},
     brows:{l:{x:150, y:106}, r:{x:250, y:106}},
     ears:{l:{x:140, y:84}, r:{x:260, y:84}},
-    mouth:{x:200, y:254, width:42, depth:30, smileLift:5, notch:true}
+    mouth:{x:200, y:252, width:42, depth:38, smileLift:5, notch:true}
   },
   svg(p) {
     const g = rio.geometry;
@@ -52,13 +52,13 @@ export const rio = {
           ${brow('l', {...g.brows.l, length:32, thickness:8, arch:4}, C.furDeep)}
           ${brow('r', {...g.brows.r, length:32, thickness:8, arch:4}, C.furDeep)}
           <path d="M200 172 C246 172 272 182 274 214 C276 240 264 260 240 264 L160 264 C136 260 124 240 126 214 C128 182 154 172 200 172 Z" fill="${C.snout}"/>
-          <g data-rig="jaw"><path d="M170 256 C172 286 228 286 230 256 C232 276 218 294 200 294 C182 294 168 276 170 256 Z" fill="${C.chin}"/></g>
+          <g data-rig="jaw"><path d="M170 254 C172 284 228 284 230 254 C232 274 218 292 200 292 C182 292 168 274 170 254 Z" fill="${C.chin}"/></g>
           ${mouthInside(p, g.mouth, {inside:'#3e1c16', tongue:'#d9847c', teeth:C.teeth, incisors:true})}
-          <path d="M200 236 C192 232 168 232 164 246 C162 260 178 266 192 262 C197 261 200 257 200 254 C200 257 203 261 208 262 C222 266 238 260 236 246 C232 232 208 232 200 236 Z" fill="${C.lip}"/>
+          <path d="M200 236 C192 232 168 232 165 244 C163 256 178 261 191 258 C196 257 200 254 200 251 C200 254 204 257 209 258 C222 261 237 256 235 244 C232 232 208 232 200 236 Z" fill="${C.lip}"/>
           <path d="M150 184 C168 176 232 176 250 184 C230 182 170 182 150 184 Z" fill="${C.snoutLight}"/>
           <path d="M160 202 C160 188 240 188 240 202 C240 216 222 222 200 222 C178 222 160 216 160 202 Z" fill="${C.nose}"/>
           <path d="M176 201 q6 -6 12 0 M212 201 q6 -6 12 0" fill="none" stroke="${C.nostril}" stroke-width="4.5" stroke-linecap="round"/>
-          <path d="M200 222 L200 252" stroke="${C.dark}" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M200 222 L200 250" stroke="${C.dark}" stroke-width="2.6" stroke-linecap="round"/>
           ${mouthLine(C.dark, 2.6)}
         </g>
       </g>
