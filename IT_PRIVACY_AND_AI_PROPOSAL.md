@@ -16,7 +16,7 @@
 ## 2. What exists today
 
 - A working prototype that uses only invented questions and fictional learners. No real student records, voices or real placement test questions are in the public repository or the demo.
-- A public demo (`https://pomfret-spanish-placement-demo.vercel.app/`) that uploads nothing. A practice recording stays inside the visitor's own browser.
+- A public demo (`https://civicaiclub.github.io/case-h-language-placement/`) that uploads nothing. A practice recording stays inside the visitor's own browser.
 
 ## 3. What we have decided
 

@@ -44,6 +44,22 @@ This repository is public, and the students taking this test are under 18.
 - Never record or store real students' voices, real student submissions, or real Pomfret placement test items in this repo. Build and test with invented content only.
 - Placement decisions stay with the World Languages Department.
 
+## Public demo
+
+The demo is on GitHub Pages and uses invented content only. A practice recording stays inside the visitor's own browser.
+
+- Student test: https://civicaiclub.github.io/case-h-language-placement/
+- Faculty studio: https://civicaiclub.github.io/case-h-language-placement/studio
+- Practice review: https://civicaiclub.github.io/case-h-language-placement/faculty-review
+
+To update it after a change is merged, build from the latest main and replace the contents of the `gh-pages` branch with the result:
+
+```sh
+node scripts/build-pages.mjs /tmp/pages
+```
+
+`scripts/build-pages.mjs` runs the normal public build, then adjusts it for GitHub Pages: it adds the repo name to every address, copies `index.html` to `studio.html`, and moves the "do not index" and content security rules into each page.
+
 ## Setup from a fresh clone
 
 ### Prerequisites
