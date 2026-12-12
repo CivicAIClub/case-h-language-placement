@@ -2,7 +2,9 @@
 
 ## 1. Start in the student’s seat
 
-Open the [student placement website](http://127.0.0.1:4371/) on this computer. Choose **Check my devices**. Connect the camera and microphone and check the picture and input meter. **Play a greeting** checks the speakers on request. For this walkthrough a consenting adult can agree to record and select **Start conversation**.
+For a quiet walkthrough, choose [Try an example without recording](http://127.0.0.1:4371/practice.html). Select **Read question** and choose one of Maya’s replies. Do the same for the follow-up and the garden passage. Start over and try the other reply. The second question changes. This exercise creates no interview or score.
+
+Open the [student placement website](http://127.0.0.1:4371/) on this computer. Choose **Check my devices**. Connect the camera and microphone or choose **Use microphone only**. Check the input meter. Changing modes clears the recording agreement. **Play a greeting** checks the speakers on request. For this walkthrough a consenting adult can agree to record and select **Start conversation**.
 
 To walk through a named invitation, first open the [faculty studio](http://127.0.0.1:4371/studio). Expand **Create a student invitation**, enter an invented name and an optional prior course, then choose **Create placement link**. Open the student invitation at the top of that learner’s faculty record. The student sees their first name. Their coursework stays with the reviewer.
 
@@ -13,6 +15,8 @@ Play Sol’s question or choose **Read question**. Choose **Start my answer**, s
 The interview finishes when its questions are done or four minutes have elapsed. **Finish early** asks for confirmation. The receipt shows the placement reference and the number of saved answers. Reloading the same tab brings the receipt back. In an interrupted interview, the student can reconnect to their saved question. Their devices stay off until they choose to resume.
 
 ## 3. See what arrives for faculty
+
+Use the eight-character placement reference on the receipt to search **Teacher review** on the same computer. In the static demo, use the same browser profile. Filter by **Check coursework** or **Recordings to review** and use the section links to move between evidence and the decision.
 
 Open [Teacher review in the faculty studio](http://127.0.0.1:4371/studio) in a second tab. Choose **Teacher review** and find the submitted record by its invitation name or placement reference. Review the recording, listening conditions and recognized answers alongside the earlier coursework. A teacher makes the course decision. **Download interview and review** saves an offline ZIP of the recordings and report.
 
@@ -37,3 +41,5 @@ For a recovery demonstration, an interrupted adult recording retains a checkpoin
 Open [the faculty interviews](http://127.0.0.1:4371/faculty-review.html). Let Pablo select a case, listen, consider its fictional transcript history and save his first judgment. Then open the recognized phrases behind the prototype’s comparison. The six excerpts include a complete beginner, a learner with Spanish at home, a prior-course mismatch and an interrupted recording. The offline HTML includes every recording. Pablo can export his decisions and return the JSON when he chooses.
 
 The department questions cover Spanish 4 versus 5, honors at levels 2–4, whether to ask about earlier courses at intake, and the wording and timing of the invitation. School IT approval, real-device trials and faculty validation still precede student use.
+
+Open **Review summary** after saving the first independent judgment. Compare the reasoning for that case, add any changed judgment or notes, then save a backup. A second reviewer’s file opens read-only for comparison. Use **Continue from my backup** only to restore your own work. Print a summary to bring to a department meeting.

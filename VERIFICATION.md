@@ -1,3 +1,12 @@
+# December 12, 2026 | Student, recovery and faculty checks
+
+The [Case H audit](CASE_H_AUDIT.md) explains the current review limits, pilot prerequisites and remaining questions.
+
+- Ran `npm test` and `npm run evaluate` on the local studio and the feature branch based on club main `00bebae`. Both passed 330 tests and 22 synthetic cases using evaluator `oral-listening-2026-12-12-v4`. The blank human comparison has no reviewed cases.
+- Built the offline packet and static site. Compared both static directories byte for byte. Confirmed that the local service returned the student page, practice, studio, faculty review, student script and packet. Tested the notice and feedback in a fresh browser profile and the offline file.
+- With generated streams and speaker output disabled, exercised a mid-interview reload and faculty checks on the local site. Chrome, Firefox and WebKit completed the browser-only microphone flow. A WebKit failure writing Blobs to IndexedDB was reproduced separately and fixed by storing bytes. Older Blob records are still supported.
+- The earlier local and hosted builds remain separate. This update has not been published. Real hardware, school sign-in, private remote storage, retention and department agreement remain unverified.
+
 # December 7, 2026 | Full-scale audit fixes and verification
 
 A full-scale code, UX, security, deployment, and source audit reconciled Habla against the live Running Document and all non-PII resources provided by Pablo (including visual inspection of the previously unextracted *Senderos 4* and *Senderos 5* syllabus outline images; the 16 real student `JotForm Samples` stayed unopened).

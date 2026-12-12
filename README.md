@@ -67,11 +67,14 @@ npm start
 
 Open:
 
-- `http://127.0.0.1:4371/` — Student placement interview
+- [Student placement interview](http://127.0.0.1:4371/) with a camera and microphone or a microphone alone
+- [Practice with Sol](http://127.0.0.1:4371/practice.html) with three fictional replies, two follow-up paths, no recording and no saved attempt
 - `http://127.0.0.1:4371/studio` — Faculty review studio, invitations, placement guide, and evaluation lab
 - `http://127.0.0.1:4371/faculty-review.html` — Six fictional faculty calibration cases (also available offline in `exports/pablo-placement-review.html`)
 
-Local recordings and demonstration sessions are written to gitignored `local-data/` and stay on your computer.
+Local recordings and demonstration sessions are written to gitignored `local-data/` and stay on your computer. Only consenting adults should record fictional answers. Anyone with access to the local service can open the studio. The static build saves practice recordings only in that browser. Neither version submits a recording to school.
+
+Use the placement reference on the receipt to find the matching interview in Teacher review. The [December 12 audit](CASE_H_AUDIT.md) covers the device and recovery checks, evaluation limits and remaining pilot decisions.
 
 ### Test and evaluate
 
@@ -97,6 +100,7 @@ node scripts/build-faculty-packet.mjs
 ```
 case-h-language-placement/
 ├── README.md                      ← setup, scope, and privacy boundaries
+├── CASE_H_AUDIT.md                ← review findings, fixes and pilot checks
 ├── PRODUCT.md                     ← prototype behavior, recovery, and evaluation boundaries
 ├── DESIGN.md                      ← visual design system
 ├── DEMO_SCRIPT.md                 ← walkthrough script for faculty demos
@@ -104,7 +108,7 @@ case-h-language-placement/
 ├── IT_PRIVACY_AND_AI_PROPOSAL.md  ← pilot decisions and the two requests for the IT office
 ├── .env.example                   ← optional local server / offline Whisper variables
 ├── package.json                   ← npm scripts (Node >= 22, zero dependencies)
-├── index.html, styles.css, student.css
+├── index.html, styles.css, student.css, practice.html, practice.css
 ├── faculty-review.html, faculty-review.css
 ├── server.mjs, local-store.mjs, recording-store.mjs, offline-speech.mjs
 ├── src/                           ← browser ES modules (interview, audio, recovery, review, criteria)
