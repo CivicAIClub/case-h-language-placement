@@ -77,8 +77,9 @@ function quarter(corner, middle, round, bottom) {
 //   width     the closed mouth's width; depth: how far the jaw drops on a wide-open "a"
 //   smileLift how far the corners rise at a full smile; notch: a cat's "w" under the nose
 //   lip       the lip line's width; lipRound: how much thicker it gets for "o" and "u"
+//   jawDrop   how far the chin follows the opening down (a share of its height)
 export function mouthPaths(geometry, mouth, smile = 0) {
-  const {x, y, width, depth, smileLift = 6, notch = false, lip = 2.4, lipRound = 4} = geometry;
+  const {x, y, width, depth, smileLift = 6, notch = false, lip = 2.4, lipRound = 4, jawDrop = .86} = geometry;
   const round = Math.max(0, Math.min(1, mouth.round));
   const w = width * (1 + .34 * mouth.wide) * (1 - .12 * round);
   const h = depth * Math.max(0, mouth.open);
@@ -124,7 +125,7 @@ export function mouthPaths(geometry, mouth, smile = 0) {
     lipWidth: open ? Math.min(1, h / 2) * (lip + lipRound * round) : 0,
     line: path(line),
     lineOpacity: Math.max(0, 1 - mouth.open * 7),
-    jaw: round1(h * .86),
+    jaw: round1(h * jawDrop),
     width: w / width,
     height: open ? bottom - top : 0
   };

@@ -1,0 +1,22 @@
+Phone call tile: 342×214 CSS px (measured on the conversation screen at 390×844)
+Threshold: every pair of mouth drawings differs over at least 25% of the open "a" mouth's area (a pixel counts when a colour channel changes by more than 40).
+sol: open "a" mouth 621 px²; closest pair i/f at 38%
+  closed/a 160%, closed/e 112%, closed/i 76%, closed/o 125%, closed/u 57%, closed/consonant 83%, closed/f 45%, a/e 115%, a/i 148%, a/o 89%, a/u 146%, a/consonant 116%, a/f 148%, e/i 59%, e/o 93%, e/u 86%, e/consonant 54%, e/f 75%, i/o 120%, i/u 55%, i/consonant 56%, i/f 38%, o/u 76%, o/consonant 82%, o/f 117%, u/consonant 49%, u/f 45%, consonant/f 59%
+PASS sol: all 28 pairs of the 8 mouth drawings differ by at least 25% of the "a" mouth
+PASS sol: open "a" mouth is 24.7 px of a 113.4 px head (21.7%, needs 12%)
+luna: open "a" mouth 495 px²; closest pair i/f at 54%
+  closed/a 130%, closed/e 130%, closed/i 113%, closed/o 115%, closed/u 97%, closed/consonant 116%, closed/f 93%, a/e 115%, a/i 122%, a/o 86%, a/u 112%, a/consonant 106%, a/f 116%, e/i 81%, e/o 107%, e/u 104%, e/consonant 66%, e/f 98%, i/o 139%, i/u 77%, i/consonant 78%, i/f 54%, o/u 82%, o/consonant 97%, o/f 134%, u/consonant 70%, u/f 78%, consonant/f 83%
+PASS luna: all 28 pairs of the 8 mouth drawings differ by at least 25% of the "a" mouth
+PASS luna: open "a" mouth is 23.6 px of a 115.6 px head (20.4%, needs 12%)
+rio: open "a" mouth 517 px²; closest pair i/f at 31%
+  closed/a 115%, closed/e 71%, closed/i 53%, closed/o 84%, closed/u 40%, closed/consonant 51%, closed/f 31%, a/e 81%, a/i 103%, a/o 61%, a/u 97%, a/consonant 81%, a/f 98%, e/i 41%, e/o 78%, e/u 63%, e/consonant 48%, e/f 51%, i/o 97%, i/u 58%, i/consonant 46%, i/f 31%, o/u 47%, o/consonant 63%, o/f 88%, u/consonant 37%, u/f 48%, consonant/f 39%
+PASS rio: all 28 pairs of the 8 mouth drawings differ by at least 25% of the "a" mouth
+PASS rio: open "a" mouth is 24.7 px of a 133.2 px head (18.5%, needs 12%)
+sol strip: 140ms between sounds | 230ms e | 320ms consonant | 410ms u | 500ms between sounds (shut) | 590ms a | 680ms a | 770ms e
+PASS sol: strip of 8 frames while speaking, mouth open in 7, 5 different shapes (qa/upgrade/review/strip-sol.png)
+luna strip: 120ms e | 210ms e | 300ms consonant | 390ms between sounds | 480ms a | 570ms between sounds | 660ms consonant | 750ms e
+PASS luna: strip of 8 frames while speaking, mouth open in 8, 4 different shapes (qa/upgrade/review/strip-luna.png)
+rio strip: 150ms e | 240ms between sounds (shut) | 330ms e | 420ms e | 510ms consonant | 600ms u | 690ms consonant | 780ms consonant
+PASS rio: strip of 8 frames while speaking, mouth open in 7, 3 different shapes (qa/upgrade/review/strip-rio.png)
+
+All mouth checks passed.

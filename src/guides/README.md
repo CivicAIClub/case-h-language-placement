@@ -4,6 +4,13 @@ Sol (a griffin), Luna (an Iberian lynx) and Río (a capybara) are drawn in plain
 animated with plain JavaScript. No library. Open `/guides.html` with `npm start` to see
 every guide in every state and to watch the lip sync.
 
+Each guide has its own eyes and none has a ring round them: Sol's are almond shaped, Luna's
+are tilted cat eyes with dark lynx liner, and Río's are small, round and set high and wide.
+The upper lid rests over the top of the iris so the guides look calm, and the lower lid
+rises into a smile in the greeting, encouraging and goodbye states. Río has a capybara's
+long, blunt, squared-off snout, a broad flat nose, small ears set far back and a mandarin
+on his head, and no teeth show while his mouth is shut.
+
 ## Using a guide
 
 ```js
@@ -40,7 +47,16 @@ size (for example `aspect-ratio: 16/10`); the guide fills it, anchored to the bo
 2. `timing.js` spreads those shapes over the recording's loudness (one value every 10 ms),
    so each comma or full stop lands in a silence of the real clip.
 3. `mouth.js` eases the mouth toward each shape and opens it as far as the audio is loud.
-   Silence closes it within 120 ms.
+   Silence closes it within 120 ms. The shapes are drawn far apart so they read on a phone:
+   a tall "a" with the tongue, a wide "e" with the upper teeth, a grinning "i" with both rows,
+   a round "o", a small puckered "u", a narrow opening with the tongue up for consonants, and
+   the teeth on the tucked lower lip for "f". The chin drops with the opening.
+4. `states.js` lifts and rocks the head a little with each syllable while the guide speaks.
+
+`qa/upgrade/mouth-check.cjs` (with `npm start` running) draws every mouth shape at the size
+of the phone call tile and fails if any two shapes differ over less than 25% of the open
+"a" mouth's area, or if the open "a" is under 12% of the head's height. It also saves an
+eight-frame strip of each guide saying a question to `qa/upgrade/review/`.
 
 The loudness of each clip is measured by `scripts/make-sol-prompts.mjs` and stored in
 `voice-manifest.js`. A clip that isn't listed there is measured in the browser the first
@@ -53,7 +69,7 @@ time it plays, so a new clip works without any hand timing.
 | `guide.js` | `createGuide()`: drawing, audio events and the animation loop |
 | `states.js` | The state machine, poses, blinks, glances, nods and breathing |
 | `visemes.js`, `timing.js`, `mouth.js` | The lip sync, described above |
-| `sol.js`, `luna.js`, `rio.js`, `art-parts.js` | The artwork. Moving parts carry `data-rig` names |
+| `sol.js`, `luna.js`, `rio.js`, `art-parts.js` | The artwork. Moving parts carry `data-rig` names; `geometry.face` gives each head's edges |
 | `voices.js`, `voice-manifest.js` | Each guide's voice and which clips exist |
 | `ticker.js` | One shared animation loop; it stops while the tab is hidden |
 | `files.js` | The files the local server may send for the guides |

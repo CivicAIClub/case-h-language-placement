@@ -24,7 +24,7 @@ export const rio = {
     eyes:{l:{x:140, y:130, rx:11, ry:10.5, shape:'round', rest:.3, irisR:10.6}, r:{x:260, y:130, rx:11, ry:10.5, shape:'round', rest:.3, irisR:10.6}, look:{x:2.6, y:2}},
     brows:{l:{x:138, y:110}, r:{x:262, y:110}},
     ears:{l:{x:122, y:98}, r:{x:278, y:98}},
-    mouth:{x:200, y:252, width:50, depth:44, smileLift:5, notch:true, lip:2.6, lipRound:4.5}
+    mouth:{x:200, y:252, width:50, depth:44, smileLift:5, notch:true, lip:2.6, lipRound:4.5, jawDrop:.6}
   },
   svg(p) {
     const g = rio.geometry;
@@ -68,7 +68,7 @@ export const rio = {
           ${eye(p, 'r', g.eyes.r, eyeStyle)}
           ${brow('l', {...g.brows.l, length:22, thickness:5.5, arch:3}, C.furDeep)}
           ${brow('r', {...g.brows.r, length:22, thickness:5.5, arch:3}, C.furDeep)}
-          <g data-rig="jaw"><path d="M166 244 C166 268 176 288 200 290 C224 288 234 268 234 244 Z" fill="${C.chin}"/></g>
+          <g data-rig="jaw"><path d="M166 244 C166 266 176 284 200 286 C224 284 234 266 234 244 Z" fill="${C.chin}"/></g>
           <path d="M200 222 C186 222 168 226 164 238 C162 248 172 254 186 253 C194 252 199 248 200 244 C201 248 206 252 214 253 C228 254 238 248 236 238 C232 226 214 222 200 222 Z" fill="${C.snoutShade}"/>
           <path d="M152 202 C152 192 172 188 200 188 C228 188 248 192 248 202 C248 216 238 226 222 228 C212 229 206 230 200 232 C194 230 188 229 178 228 C162 226 152 216 152 202 Z" fill="${C.nose}"/>
           <path d="M164 196 C176 192 224 192 236 196 C222 195 178 195 164 196 Z" fill="${C.noseLight}"/>
