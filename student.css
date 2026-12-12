@@ -1,0 +1,378 @@
+/*
+  Student placement test at the main address. Built on pomfret.css: every color comes from its
+  --pf- variables, corners are square (the record dot and the guide artwork are the only round
+  things), and there are no shadows or gradients. guides.css draws the guides themselves.
+
+  Screens: welcome (pick a guide), device check, the conversation as a video call, finish.
+  Everything fits at 320 px wide, and every tap target is at least 44 px tall.
+*/
+html.student-placement{scroll-behavior:auto}
+.student-site{
+  --student-width:1120px;
+  --student-label:11px;
+  min-height:100vh;display:flex;flex-direction:column;background:var(--pf-paper);color:var(--pf-ink);font-size:16px;line-height:1.6
+}
+.student-site [hidden]{display:none!important}
+.student-site button{cursor:pointer}
+.student-site button:disabled,.student-site button[aria-disabled="true"]{cursor:not-allowed}
+.student-site .icon{width:1.1em;height:1.1em;flex-shrink:0}
+.student-site h3{font-size:15px;line-height:1.4;font-weight:600}
+
+/* Header and footer: the shared Pomfret header, lined up with the page content. */
+.student-header{padding-inline:max(var(--pf-gutter),calc((100% - var(--student-width)) / 2))}
+.student-footer{padding-inline:max(var(--pf-gutter),calc((100% - var(--student-width)) / 2))}
+.student-site main{flex:1;width:calc(100% - 2 * var(--pf-gutter));max-width:var(--student-width);margin-inline:auto;padding-bottom:56px;outline:none}
+
+/* Small uppercase labels and text buttons share one style. */
+.welcome-facts li,.question-turn,.interview-time-label,.call-status,.camera-caption,.guide-option-kind,.guide-option-mark,
+.receipt-line dt,.skip-answer>span,.stu-link,.help-trigger,.invited-name{
+  font-size:var(--student-label);line-height:1.5;font-weight:600;letter-spacing:.14em;text-transform:uppercase
+}
+
+/* Buttons. One crimson main button per screen; secondary buttons are a 1 px ink outline. */
+.stu-primary,.stu-secondary,.stu-audio,.hear-guide{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 22px;
+  border:1px solid transparent;border-radius:0;font-size:12px;line-height:1.35;font-weight:600;letter-spacing:.14em;
+  text-transform:uppercase;text-align:center;text-decoration:none;transition:background-color .15s,color .15s,border-color .15s
+}
+.stu-primary{background:var(--pf-crimson);border-color:var(--pf-crimson);color:var(--pf-on-dark)}
+.stu-primary:active:enabled:not([aria-disabled="true"]){background:var(--pf-crimson-dark);border-color:var(--pf-crimson-dark)}
+.student-site .stu-primary:disabled,.student-site .stu-primary[aria-disabled="true"],.student-site .stu-audio:disabled{
+  background:var(--pf-paper-deep);border-color:var(--pf-paper-deep);color:var(--pf-muted);opacity:1
+}
+.stu-secondary,.stu-audio,.hear-guide{background:var(--pf-white);border-color:var(--pf-ink);color:var(--pf-ink)}
+.stu-secondary:active:enabled,.stu-audio:active:enabled,.hear-guide:active{background:var(--pf-ink);color:var(--pf-on-dark)}
+.stu-link,.help-trigger,.student-close{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 2px;background:none;border:0;color:var(--pf-crimson);text-align:left}
+.student-site .stu-link:disabled{color:var(--pf-muted);opacity:1}
+.help-trigger>span:first-child{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;font-size:12px;letter-spacing:0}
+.student-close{font-size:28px;line-height:1;letter-spacing:0;justify-content:center;width:44px;padding:0}
+@media (hover:hover) and (pointer:fine){
+  .stu-primary:hover:enabled:not([aria-disabled="true"]){background:var(--pf-crimson-dark);border-color:var(--pf-crimson-dark)}
+  .stu-secondary:hover:enabled,.stu-audio:hover:enabled,.hear-guide:hover{background:var(--pf-ink);color:var(--pf-on-dark)}
+  .stu-link:hover:enabled,.help-trigger:hover{color:var(--pf-crimson-dark);text-decoration:underline;text-underline-offset:5px}
+}
+
+/* Placement steps: square markers, the current step in crimson. */
+.placement-progress{padding:28px 0 26px}
+.placement-progress ol{display:flex;align-items:center;margin:0;padding:0;list-style:none}
+.placement-progress li{display:flex;align-items:center;gap:10px;font-size:var(--student-label);line-height:1.3;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--pf-muted);white-space:nowrap}
+.placement-progress li+li::before{content:"";width:clamp(14px,4vw,56px);height:1px;margin:0 12px 0 2px;background:var(--pf-line-paper)}
+.step-mark{display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--pf-field-border);font-size:11px;letter-spacing:0;color:var(--pf-ink);background:var(--pf-white)}
+.step-mark .icon{width:14px;height:14px}
+.placement-progress .current{color:var(--pf-heading)}
+.current .step-mark{background:var(--pf-crimson);border-color:var(--pf-crimson);color:var(--pf-on-dark)}
+.done .step-mark{background:var(--pf-ink);border-color:var(--pf-ink);color:var(--pf-on-dark)}
+
+/* Welcome: what the test is on the left, the three live guides on the right. */
+/* Three parts: what the test is, the guides, and the start button. On a phone the guides come
+   before the start button, so the student picks a guide first. */
+.welcome-sheet{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);grid-template-areas:"copy picker" "start picker";grid-template-rows:1fr auto;background:var(--pf-white);border:1px solid var(--pf-line-paper)}
+.welcome-copy{grid-area:copy;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:48px clamp(24px,4vw,56px) 0}
+.welcome-copy h1{font-size:clamp(46px,5.2vw,68px);line-height:1.02;max-width:8ch}
+.student-lead{max-width:44ch;font-size:17px;line-height:1.6;color:var(--pf-ink)}
+.welcome-copy .student-lead{margin-top:20px}
+.invited-name{margin-bottom:14px;color:var(--pf-crimson)}
+.welcome-facts{display:flex;flex-wrap:wrap;gap:10px 24px;margin:24px 0 0;padding:0;list-style:none}
+.welcome-facts li{display:inline-flex;align-items:center;gap:8px;color:var(--pf-ink)}
+.welcome-facts .icon{width:16px;height:16px;color:var(--pf-crimson)}
+.welcome-start{grid-area:start;padding:28px clamp(24px,4vw,56px) 48px}
+.welcome-start-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.welcome-with{font-size:14px;color:var(--pf-muted)}
+.welcome-with strong{font-weight:600;color:var(--pf-heading)}
+.sample-link{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;font-size:14px}
+
+.guide-picker{grid-area:picker;display:flex;flex-direction:column;min-width:0;background:var(--pf-paper);border-left:1px solid var(--pf-line)}
+.guide-choice{min-width:0;margin:0;padding:32px clamp(18px,3vw,40px) 0;border:0}
+.guide-choice legend{float:left;width:100%;margin-bottom:16px;padding:0}
+.guide-options{clear:both;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.guide-option{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--pf-white);border:1px solid var(--pf-line-paper);cursor:pointer}
+.guide-option input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.guide-option-art{width:100%;aspect-ratio:1}
+.guide-option-text{display:flex;flex-direction:column;gap:2px;padding:12px 14px 4px}
+.guide-option-name{font-family:var(--pf-serif);font-size:24px;line-height:1.15;color:var(--pf-heading)}
+.guide-option-kind{color:var(--pf-muted)}
+.guide-option-mark{display:flex;align-items:center;gap:8px;padding:6px 14px 14px;color:var(--pf-muted)}
+.guide-option-mark::before{content:"";flex:none;width:10px;height:10px;border:1px solid var(--pf-ink)}
+.guide-option:has(input:checked){border-color:var(--pf-ink)}
+.guide-option:has(input:checked)::before{content:"";position:absolute;z-index:1;top:-1px;left:-1px;right:-1px;height:4px;background:var(--pf-crimson)}
+.guide-option:has(input:checked) .guide-option-mark{color:var(--pf-heading)}
+.guide-option:has(input:checked) .guide-option-mark::before{background:var(--pf-crimson);border-color:var(--pf-crimson)}
+.guide-option:has(input:focus-visible){outline:var(--pf-focus-width) solid var(--pf-crimson);outline-offset:3px}
+@media (hover:hover) and (pointer:fine){.guide-option:hover{border-color:var(--pf-ink)}}
+.guide-greeting{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-top:auto;padding:22px clamp(18px,3vw,40px) 28px}
+.guide-hello{font-size:18px;line-height:1.4;color:var(--pf-heading)}
+.sound-bars{display:inline-flex;align-items:center;gap:2px;height:16px}
+.sound-bars i{width:2px;height:7px;background:currentColor}
+.sound-bars i:nth-child(2){height:14px}
+
+.student-before{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:32px;padding:44px 0 0}
+.student-before h2{font-size:30px}
+.student-before details{border-bottom:1px solid var(--pf-line-paper)}
+.student-before details:first-child{border-top:1px solid var(--pf-line-paper)}
+.student-before summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:12px 0;font-weight:600;color:var(--pf-heading);list-style:none;cursor:pointer}
+.student-before summary::-webkit-details-marker{display:none}
+.student-before summary::after{content:"+";font-size:20px;font-weight:400;color:var(--pf-crimson)}
+.student-before details[open] summary::after{content:"−"}
+.student-before details p{padding:0 18px 16px 0;font-size:15px;color:var(--pf-ink)}
+
+/* Device check */
+.student-step,.student-interview{max-width:var(--student-width);margin-inline:auto}
+.student-step>h1,.student-interview h1,.student-result h1{font-size:clamp(34px,4vw,48px)}
+.student-step>.student-lead{margin-top:12px;max-width:64ch}
+.device-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);margin:28px 0 24px;background:var(--pf-white);border:1px solid var(--pf-line-paper)}
+.device-picture{position:relative;isolation:isolate;min-height:300px;background:var(--pf-black);color:var(--pf-on-dark)}
+.device-picture video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.camera-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:20px;text-align:center}
+.camera-placeholder>.icon{width:30px;height:30px;margin-bottom:6px;color:var(--pf-on-dark-muted)}
+.camera-placeholder>span{font-size:14px;color:var(--pf-on-dark-muted)}
+.camera-caption{position:absolute;left:0;bottom:0;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--pf-black);color:var(--pf-on-dark)}
+.camera-caption i{width:8px;height:8px;background:var(--pf-on-dark-muted)}
+.camera-caption i.ready{background:var(--pf-on-dark)}
+.device-controls{padding:28px 32px}
+.device-controls h2,.student-dialog h2{font-size:26px}
+.device-controls>p,.record-permission p,.result-body>p:not(.student-lead),.student-dialog p,.device-speaker p{font-size:14px;color:var(--pf-muted)}
+.device-controls>p{margin:8px 0 16px}
+.level-check{display:flex;align-items:center;gap:12px;min-height:24px;margin-top:12px;font-size:13px;color:var(--pf-muted)}
+#student-mic-meter{flex:none;width:96px;height:8px;overflow:hidden;background:var(--pf-paper-deep)}
+#student-mic-meter i{display:block;width:100%;height:100%;background:var(--pf-ok);transform:scaleX(0);transform-origin:left}
+.device-speaker{display:flex;align-items:center;gap:18px;margin-top:22px;padding-top:20px;border-top:1px solid var(--pf-line)}
+.speaker-guide{flex:none;width:96px;aspect-ratio:1;border:1px solid var(--pf-line)}
+.device-speaker p{margin:2px 0 2px}
+.device-speaker .stu-link{padding:6px 0}
+.record-permission label{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;line-height:1.45;color:var(--pf-heading)}
+.record-permission input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--pf-crimson)}
+.record-permission p{max-width:64ch;margin:6px 0 0 32px}
+.step-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:24px}
+.student-site .stu-warning{margin:14px 0;padding:10px 14px;background:var(--pf-white);border-left:3px solid var(--pf-warn);font-size:14px;color:var(--pf-ink)}
+
+/* About you: one white sheet, split by rules, before the device check */
+.about-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:28px 0 0;background:var(--pf-white);border:1px solid var(--pf-line-paper)}
+.about-field{min-width:0;margin:0;padding:22px 28px 24px;border:0;border-bottom:1px solid var(--pf-line)}
+.about-field:nth-child(odd):not(.about-home){border-right:1px solid var(--pf-line)}
+.about-home{grid-column:1/-1;border-bottom:0}
+.about-field>label,.about-home legend{display:block;margin-bottom:10px;padding:0;font-weight:600;line-height:1.45;color:var(--pf-heading)}
+.about-optional{font-weight:400;color:var(--pf-muted)}
+.about-field[aria-invalid="true"] legend,.about-field:has([aria-invalid="true"])>label{color:var(--pf-heading)}
+.about-field [aria-invalid="true"]{border-color:var(--pf-warn)}
+.about-choices{display:flex;flex-wrap:wrap;gap:10px 28px}
+.about-choice{display:flex;align-items:center;gap:10px;min-height:44px;padding-right:6px;font-size:15px;color:var(--pf-ink);cursor:pointer}
+.about-choice input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--pf-crimson)}
+.student-site .about-error{margin:10px 0 0;padding:6px 12px}
+.about-note>p:not(.student-lead){margin-top:14px;max-width:64ch;font-size:15px;color:var(--pf-ink)}
+.about-note .about-anyway{font-weight:600}
+.early-note{margin-top:12px}
+/* The kind early finish: while the guide says thanks, only the words stay on the panel. */
+.student-interview.is-thanking .student-play-actions,.student-interview.is-thanking .hearing-issue,
+.student-interview.is-thanking #send-reply,.student-interview.is-thanking .skip-answer{display:none}
+
+/* The conversation as a video call. The guide fills most of the stage; the student's camera
+   is a tile beside it. Captions sit under the guide. On a phone (600 px and under, at the end
+   of this file) the camera becomes an inset in the guide tile and the answer block docks to
+   the bottom of the screen. */
+.interview-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:20px}
+.interview-time{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.record-dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--pf-crimson)}
+#elapsed{font-size:15px;font-weight:500;color:var(--pf-heading)}
+.call-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:8px;padding:8px;background:var(--pf-black)}
+.call-main{display:flex;flex-direction:column;min-width:0}
+.call-tile{position:relative;margin:0;min-width:0;overflow:hidden}
+.call-guide{width:100%;aspect-ratio:16/10}
+.call-you-tile{min-height:200px;background:var(--pf-ink)}
+.call-you-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.call-plate{position:absolute;left:0;bottom:0;display:flex;align-items:baseline;gap:12px;max-width:100%;padding:8px 14px 10px;background:var(--pf-black);color:var(--pf-on-dark)}
+.call-name,.call-you{font-family:var(--pf-serif);font-size:20px;line-height:1.1;color:var(--pf-on-dark)}
+.call-you{font-family:var(--pf-sans);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.call-status{display:inline-flex;align-items:center;gap:8px;color:var(--pf-on-dark-muted)}
+.call-status .sound-bars{height:14px;gap:3px}
+.call-status .sound-bars i{width:3px;height:6px}
+.call-status .sound-bars i:nth-child(2){height:12px}
+.call-captions{padding:14px 18px 16px;background:var(--pf-black);color:var(--pf-on-dark)}
+.call-captions p{max-width:64ch;margin:2px 0;font-size:19px;line-height:1.45}
+.call-captions strong{font-weight:600;color:var(--pf-on-dark-muted)}
+.call-panel{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);background:var(--pf-white);border:1px solid var(--pf-line-paper);border-top:0}
+.question-area{padding:22px 28px 18px}
+.question-turn{color:var(--pf-crimson)}
+.question-area h2{margin-top:4px;font-size:26px}
+.question-instruction{margin:6px 0 12px;font-size:14px;color:var(--pf-muted)}
+.student-play-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.stu-audio{min-width:12.5rem}
+.stu-audio[data-action="play-listening"]{min-width:16rem}
+.student-site :is(#student-play,#send-reply)>span:first-child{display:inline-flex}
+.hearing-issue{margin-top:4px}
+.student-answer{display:flex;flex-direction:column;gap:14px;padding:22px 28px;border-left:1px solid var(--pf-line)}
+.answer-copy{flex:1 1 auto}
+.student-answer h3{font-size:16px}
+.student-answer p{margin-top:4px;font-size:14px;color:var(--pf-muted)}
+.student-answer .stu-primary{width:100%}
+/* The two "unfamiliar" choices sit under the answer button, in the same block. */
+.skip-answer,.interview-foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+.skip-answer{margin-top:-6px}
+.skip-answer>span{flex-basis:100%;padding-top:2px;color:var(--pf-muted)}
+.interview-foot{padding:10px 0}
+.interview-foot{justify-content:space-between;border-top:1px solid var(--pf-line-paper);font-size:13px;color:var(--pf-muted)}
+
+/* Finish and the other result screens: one white sheet. The guide says goodbye. */
+.student-result{display:grid;grid-template-columns:minmax(0,1fr);max-width:920px;margin:8px auto 0;background:var(--pf-white);border:1px solid var(--pf-line-paper)}
+.student-result--guide{grid-template-columns:minmax(0,300px) minmax(0,1fr)}
+.result-guide{display:flex;flex-direction:column;margin:0;border-right:1px solid var(--pf-line)}
+.result-guide-art{width:100%;aspect-ratio:4/5}
+.result-guide figcaption{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;padding:14px 18px;border-top:1px solid var(--pf-line)}
+.result-guide .call-name{color:var(--pf-heading)}
+.result-guide figcaption span[lang]{font-size:15px;color:var(--pf-ink)}
+.result-body{padding:clamp(24px,4.5vw,52px)}
+.result-body>.student-lead{margin-top:12px}
+.result-icon{display:grid;place-items:center;width:52px;height:52px;margin:clamp(24px,4.5vw,52px) 0 -16px clamp(24px,4.5vw,52px);border:1px solid var(--pf-ink);color:var(--pf-ink)}
+.result-icon .icon{width:24px;height:24px}
+.receipt-line{display:flex;flex-wrap:wrap;gap:16px clamp(28px,5vw,72px);margin:26px 0;padding:16px 0;border-block:1px solid var(--pf-line)}
+.receipt-line dt{color:var(--pf-muted)}
+.receipt-line dd{margin:4px 0 0;font-family:var(--pf-serif);font-size:30px;line-height:1.1;color:var(--pf-heading);letter-spacing:.02em;font-variant-numeric:lining-nums tabular-nums}
+.result-body>.stu-primary,.result-body>.stu-secondary{margin-top:22px}
+
+/* Dialogs */
+.student-dialog{width:100%;max-width:min(520px,calc(100% - 28px));max-height:82dvh;margin:auto;padding:30px;background:var(--pf-white);color:var(--pf-ink);border:1px solid var(--pf-ink);border-radius:0}
+.student-dialog::backdrop{background:var(--pf-backdrop)}
+.student-dialog h3{margin:18px 0 4px}
+.student-dialog p{margin-top:6px}
+.student-dialog form{margin:0}
+.student-dialog form:first-child{float:right;margin:-12px -12px 0 0}
+.student-dialog form:last-child>.stu-primary{margin-top:24px}
+
+@media (prefers-reduced-motion:no-preference){
+  .call-status.is-speaking .sound-bars i{animation:call-talk .5s ease-in-out infinite alternate}
+  .call-status.is-speaking .sound-bars i:nth-child(2){animation-delay:-.25s}
+  .call-status.is-speaking .sound-bars i:nth-child(3){animation-delay:-.4s}
+  .hear-guide[aria-pressed="true"] .sound-bars i{animation:call-talk .5s ease-in-out infinite alternate}
+  .hear-guide[aria-pressed="true"] .sound-bars i:nth-child(2){animation-delay:-.25s}
+}
+@keyframes call-talk{from{transform:scaleY(.4)}to{transform:scaleY(1.6)}}
+
+@media (max-width:980px){
+  .welcome-sheet{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "picker" "start";grid-template-rows:auto}
+  .welcome-copy{padding:36px clamp(20px,4vw,48px) 28px}
+  .guide-picker{border-left:0;border-block:1px solid var(--pf-line)}
+  .welcome-start{padding:24px clamp(20px,4vw,48px) 32px}
+  .welcome-copy h1{max-width:none}
+  .call-panel{grid-template-columns:minmax(0,1fr)}
+  .student-answer{border-left:0;border-top:1px solid var(--pf-line)}
+}
+@media (max-width:680px){
+  .about-form{grid-template-columns:1fr}
+  .about-field:nth-child(odd):not(.about-home){border-right:0}
+  .about-field{padding:18px 18px 20px}
+  .student-site{font-size:15px}
+  /* Keep Help on the first row of the header; its word stays for screen readers. */
+  .student-header{flex-wrap:nowrap;align-items:center}
+  .student-header .pf-wordmark{flex:1 1 auto}
+  .help-trigger{flex:none;justify-content:center;min-width:44px}
+  .help-trigger>span:first-child{width:28px;height:28px;font-size:14px}
+  .help-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .placement-progress{padding:20px 0 18px}
+  .placement-progress ol{justify-content:space-between}
+  .placement-progress li{gap:6px}
+  .placement-progress li+li::before{flex:1;width:auto;min-width:8px;margin:0 6px 0 0}
+  .placement-progress li+li{flex:1}
+  /* Only the current step keeps its name on a phone; the others stay readable to screen readers. */
+  .placement-progress li:not(.current) .step-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .welcome-copy{padding:28px 20px 24px}
+  .welcome-start{padding:20px 20px 24px}
+  .welcome-copy h1{font-size:clamp(38px,11vw,48px)}
+  .student-lead{font-size:16px}
+  .welcome-facts{margin:18px 0 0}
+  .welcome-start .stu-primary{width:100%}
+  .guide-choice{padding:24px 16px 0}
+  .guide-options{gap:8px}
+  .guide-option-text{padding:10px 8px 2px}
+  .guide-option-name{font-size:20px}
+  .guide-option-mark{padding:4px 8px 10px;gap:6px;letter-spacing:.12em}
+  .guide-option-kind{letter-spacing:.12em}
+  .guide-greeting{padding:18px 16px 22px}
+  .guide-greeting .hear-guide{width:100%}
+  .student-before{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:32px}
+  .student-before h2{font-size:24px}
+  .device-grid{grid-template-columns:minmax(0,1fr);margin:20px 0}
+  .device-picture{min-height:190px}
+  .device-controls{padding:20px}
+  .device-controls h2,.student-dialog h2{font-size:22px}
+  .speaker-guide{width:80px}
+  .step-actions .stu-primary{width:100%}
+  .interview-heading{margin-bottom:14px}
+  .student-step>h1,.student-interview h1,.student-result h1{font-size:30px}
+  .call-grid{grid-template-columns:minmax(0,1fr);gap:6px;padding:6px}
+  .call-you-tile{min-height:0;height:120px}
+  .call-plate{padding:6px 10px 8px}
+  .call-captions{padding:12px 14px}
+  .call-captions p{font-size:17px}
+  .question-area,.student-answer{padding:18px 16px}
+  .question-area h2{font-size:22px}
+  .student-play-actions{gap:8px 16px}
+  .stu-audio,.stu-audio[data-action="play-listening"]{min-width:0;flex:1 1 9rem;padding-inline:14px}
+  .question-instruction{margin-bottom:10px}
+  .student-result--guide{grid-template-columns:minmax(0,1fr)}
+  .result-guide{flex-direction:row;align-items:stretch;border-right:0;border-bottom:1px solid var(--pf-line)}
+  .result-guide-art{width:120px;flex:none;aspect-ratio:1}
+  .result-guide figcaption{flex-direction:column;justify-content:center;border-top:0;border-left:1px solid var(--pf-line)}
+  .result-body>.stu-secondary,.result-body>.stu-primary{width:100%}
+  .student-dialog{padding:22px}
+}
+/* A phone call, 600 px wide and under. The guide fills the call tile, and the student's camera
+   is a small inset in its top corner. Captions sit over the bottom of the tile, and the guide
+   is lifted above them, so the mouth stays in view while the guide talks. The answer block
+   (the answer button and the two "unfamiliar" choices) is docked to the bottom of the screen
+   for the whole conversation, so no one scrolls to answer. */
+@media (max-width:600px){
+  .student-interview{
+    --call-tile-w:calc(100vw - 2 * var(--pf-gutter) - 12px);
+    --call-tile-h:min(calc(var(--call-tile-w) * .75),max(170px,calc(100vh - 470px)))
+  }
+  @supports (height:100svh){.student-interview{--call-tile-h:min(calc(var(--call-tile-w) * .75),max(170px,calc(100svh - 470px)))}}
+  .interview-heading{margin-bottom:10px;gap:4px 16px}
+  .call-grid{position:relative;display:block}
+  .call-main{display:flex;flex-direction:column;min-height:var(--call-tile-h)}
+  /* The guide keeps at least 62% of the tile: in its art the mouth sits about 57% to 75% down. */
+  .call-guide-tile{flex:1 0 auto;min-height:calc(var(--call-tile-h) * .62)}
+  .call-guide{position:absolute;inset:0;width:auto;height:auto;aspect-ratio:auto}
+  .call-captions{flex:none;padding:8px 12px 10px}
+  .call-captions p{font-size:15px;line-height:1.4}
+  .call-you-tile{position:absolute;z-index:1;top:12px;right:12px;width:22%;min-width:62px;height:auto;min-height:0;aspect-ratio:3/4;outline:1px solid var(--pf-black)}
+  .call-plate--you{padding:2px 6px 3px}
+  .call-plate--you .call-you{font-size:11px}
+  .call-plate--you .call-status{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .question-area{padding:14px 16px 16px}
+  .question-instruction{margin:4px 0 8px;font-size:13px}
+  /* The dock. */
+  .student-answer{position:fixed;z-index:5;left:0;right:0;bottom:0;gap:8px;padding:10px var(--pf-gutter) calc(10px + env(safe-area-inset-bottom,0px));background:var(--pf-white);border:0;border-top:1px solid var(--pf-ink)}
+  .answer-copy{flex:none}
+  .student-answer h3{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .student-answer p{margin:0;font-size:13px;line-height:1.4}
+  .skip-answer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;margin:0}
+  .skip-answer>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .skip-answer .stu-link{justify-content:center;min-height:44px;padding:4px 6px;border:1px solid var(--pf-line-paper);text-align:center;letter-spacing:.1em}
+  /* Room under the page, so the end of it scrolls clear of the dock. */
+  .student-site:has(.student-answer){padding-bottom:210px}
+  html:has(.student-answer){scroll-padding-bottom:210px}
+}
+@media (max-width:360px){
+  .guide-choice{padding-inline:12px}
+  .guide-options{gap:6px}
+  .guide-option-text{padding-inline:6px}
+  .guide-option-mark{padding-inline:6px}
+  .guide-greeting{padding-inline:12px}
+  /* The call's heading stays on one line, so the call tile starts higher, and the question
+     area is a little tighter, so on a 568 px tall screen the guide, the question, Play and Read
+     all fit above the docked answer block. */
+  .student-interview h1{font-size:24px}
+  .question-area{padding:12px 14px}
+  .question-area h2{margin-top:2px;font-size:21px}
+  .question-instruction{margin:2px 0 6px}
+  /* With captions shown the guide tile is short and the guide small, and the full name plate
+     ("Río · Asking") reached across the guide's mouth. Keep the name and the sound bars; the
+     status word stays for screen readers only. */
+  .call-main:has(.call-captions:not([hidden])) .call-guide-tile>.call-plate{gap:8px;padding:5px 8px 6px}
+  .call-main:has(.call-captions:not([hidden])) .call-guide-tile>.call-plate .call-status>span:not(.sound-bars){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  /* Five steps (About you added) still fit on one line at 320 px. */
+  .placement-progress li{gap:4px}
+  .placement-progress li+li::before{min-width:4px;margin:0 2px 0 0}
+}
+@media (prefers-reduced-motion:reduce){
+  .student-site *,.student-site *::before,.student-site *::after{animation:none!important;transition:none!important}
+}
