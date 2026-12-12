@@ -243,3 +243,32 @@ test('a new question keeps the guide and Play and Read in view without a big jum
   assert.deepEqual(scroller({gridTop:40, actionsBottom:800}), [40], 'never past the top of the guide');
   assert.equal(scroller({gridTop:234, actionsBottom:879, fixed:false, inner:900}), 'not docked', 'on a laptop the page focuses the title as before');
 });
+
+// Tapping Read on a phone, with a fake page that really scrolls. Page coordinates at 320×568:
+// the call grid starts at 218 and the docked answer block covers 403 to 568.
+function readTap({scrollY, captionHeight, fixed = true, hidden = false}) {
+  const page = {scrollY};
+  const at = (top, height) => ({getBoundingClientRect:() => ({top:top - page.scrollY, bottom:top + height - page.scrollY})});
+  const els = {
+    '.call-grid':at(218, 105 + captionHeight),
+    '#student-question-text':Object.assign(at(218 + 105, captionHeight), {hidden}),
+    '.student-play-actions':at(218 + 105 + captionHeight + 150, 48),
+    '.student-answer':{getBoundingClientRect:() => ({top:403, bottom:568})}
+  };
+  const ctx = vm.createContext({$:selector => els[selector] || null, getComputedStyle:() => ({position:fixed ? 'fixed' : 'static'}), window:{scrollBy:(x, y) => { page.scrollY += y; }}});
+  vm.runInContext(slice('function showQuestion(', '// Puts the call') + slice('function showCaptions(', '\n}') + '\n}\nshowCaptions();', ctx);
+  const caption = els['#student-question-text'].getBoundingClientRect();
+  return {scrollY:page.scrollY, top:caption.top, bottom:caption.bottom};
+}
+
+test('tapping Read on a phone brings the captions back above the docked answer block', () => {
+  const short = readTap({scrollY:300, captionHeight:64});
+  assert.ok(short.top >= 0 && short.bottom <= 403, `a short question shows whole (${short.top} to ${short.bottom})`);
+  assert.equal(short.scrollY, 218, 'back up to the top of the guide');
+  const passage = readTap({scrollY:450, captionHeight:362});
+  assert.ok(passage.top >= 0 && passage.bottom <= 403, `a long passage that still fits shows whole (${passage.top} to ${passage.bottom})`);
+  assert.equal(readTap({scrollY:450, captionHeight:440}).top, 8, 'a passage too tall for the room starts at the top of the screen');
+  assert.equal(readTap({scrollY:218, captionHeight:64}).scrollY, 218, 'guide, captions, Play and Read already in view: no scroll');
+  assert.equal(readTap({scrollY:300, captionHeight:64, hidden:true}).scrollY, 300, 'hiding the captions leaves the page where it is');
+  assert.equal(readTap({scrollY:300, captionHeight:64, fixed:false}).scrollY, 300, 'on a laptop nothing scrolls');
+});

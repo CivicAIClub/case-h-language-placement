@@ -61,6 +61,22 @@ async function controlsOnScreen(page, label) {
   check(problems.length === 0, `${label}: at ${size.width}×${size.height} the answer button and both "unfamiliar" choices are fully on screen without scrolling${problems.length ? ': ' + problems.join('; ') : ''}`);
 }
 
+// Phone only: right after the student taps Read, the captions are on screen above the docked
+// answer block, even if they had scrolled down to reach the Read link. A passage taller than the
+// room above the block must at least start at the top of the screen.
+async function captionsOnScreen(page, label) {
+  const size = page.viewportSize();
+  if (size.width > PHONE_WIDTH) return;
+  await page.waitForTimeout(150);
+  const where = await page.evaluate(() => {
+    const caption = document.getElementById('student-question-text').getBoundingClientRect();
+    const dock = document.querySelector('.student-answer').getBoundingClientRect();
+    return {top: Math.round(caption.top), bottom: Math.round(caption.bottom), dock: Math.round(dock.top)};
+  });
+  const fits = where.bottom <= where.dock, tooTall = where.bottom - where.top > where.dock - 16;
+  check(where.top >= 0 && (fits || (tooTall && where.top <= 16)), `${label}: at ${size.width}×${size.height} the captions are on screen above the answer block after tapping Read (${where.top} to ${where.bottom}, answer block at ${where.dock}${fits ? '' : ', too tall to fit, so it starts at the top'})`);
+}
+
 async function toConversation(page, guideId) {
   await page.goto(base + '/', {waitUntil: 'networkidle'});
   await page.waitForSelector('.guide-option');
@@ -123,6 +139,7 @@ async function answer(page, {shot, listenFully = false, unfamiliar = false, labe
   if (passage || listenFully) {
     await page.click('#student-read');
     await page.waitForSelector('#student-question-text:not([hidden])');
+    await captionsOnScreen(page, label);
     await controlsOnScreen(page, `${label} with captions shown`);
     if (shot) await page.screenshot({path: out(shot('captions'))});
   }

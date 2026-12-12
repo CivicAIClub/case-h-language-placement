@@ -569,6 +569,16 @@ function toggleStudentText(){
  toggleStudentTranscript(state);
  checkpointListening();
  render();
+ if(state.route==='conversation')showCaptions();
+}
+// On a phone the student may have scrolled down to reach Read, which pushes the captions in the
+// call tile off the top of the screen. Bring the guide back, then make sure the whole caption sits
+// above the docked answer block. A passage too long for that starts at the top of the screen.
+function showCaptions(){
+ const caption=$('#student-question-text'),dock=$('.student-answer');
+ if(!caption||caption.hidden||!showQuestion())return;
+ const box=caption.getBoundingClientRect(),over=box.bottom+8-dock.getBoundingClientRect().top;
+ if(over>0)window.scrollBy(0,Math.min(over,box.top-8));
 }
 function handleListening(action,{auto=false}={}){
  const prompt=state.current?.currentPrompt;
