@@ -106,7 +106,7 @@ export function createMediaController({ onError = () => {}, onState = () => {}, 
     }
   }
 
-  function start() {
+  function start({guided = false} = {}) {
     if (active) return true;
     if (operation) throw errorWithCode('Wait for the previous recording to finish saving before starting again.', 'recording-settling');
     if (closed || !input) throw report(errorWithCode('Turn on the camera and microphone before recording.', 'not-ready'));
@@ -119,7 +119,13 @@ export function createMediaController({ onError = () => {}, onState = () => {}, 
       : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
     const mimeType = types.find(type => Constructor.isTypeSupported?.(type));
     try {
-      recorder = new Constructor(input, mimeType ? { mimeType } : {});
+      const options = mimeType ? { mimeType } : {};
+      // Keep longer guided interviews within the existing recording budget.
+      if (guided) {
+        options.audioBitsPerSecond = 64000;
+        if (video) options.videoBitsPerSecond = 1250000;
+      }
+      recorder = new Constructor(input, options);
     } catch (cause) {
       throw report(errorWithCode('The browser could not start its recorder. Try another browser or continue without recording.', 'recording-unsupported', cause));
     }

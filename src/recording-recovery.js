@@ -1,6 +1,6 @@
 import { createRecoveryJournal } from './recovery-journal.js';
 import { createRecoveryRepository } from './recovery-repository.js';
-import { activeRecordingMs, conversationLimitMs, MAX_RECORDING_MS, validCheckpointTime } from './recording-time.js';
+import { activeRecordingMs, conversationLimitMs, recordingLimitMs, validCheckpointTime } from './recording-time.js';
 
 const MAX_PART = 8 * 1024 * 1024;
 const copy = value => structuredClone(value);
@@ -44,7 +44,9 @@ export function createRecordingRecovery(options = {}) {
     cp.draft = typeof cp.draft === 'string' ? cp.draft : '';
     cp.sampleId ??= null;
     cp.elapsedMs ??= 0; cp.questionStartedMs ??= 0; cp.conditions ??= {};
-    if (!validCheckpointTime(cp)) throw error('Recovery checkpoint times are invalid.', 'RECOVERY_INVALID');
+    if (!validCheckpointTime(cp) || recordingLimitMs(session) !== recordingLimitMs(cp.session)) {
+      throw error('Recovery checkpoint times are invalid.', 'RECOVERY_INVALID');
+    }
     return cp;
   }
   const newSegment = start => ({ id: idFactory('clip'), mimeType: '', startOffsetMs: start, endOffsetMs: start, partial: false, state: 'open', chunkCount: 0, uploadedCount: 0, serviceSealed: false });
@@ -236,7 +238,10 @@ export function createRecordingRecovery(options = {}) {
         const cp = checkpoint ? checkpointValue(serverSession, checkpoint) : copy(draft.checkpoint);
         if (checkpoint && stable(cp) !== stable(draft.checkpoint)) throw error('The proposed resume checkpoint differs from the current saved draft. Refresh before resuming.', 'RECOVERY_BLOCKED');
         requireCaptureQuestion(cp.session);
-        if (cp.baseRevision !== draft.checkpoint.baseRevision || !validCheckpointTime(cp)) throw error('The resume checkpoint does not match the durable recording.', 'RECOVERY_BLOCKED');
+        if (cp.baseRevision !== draft.checkpoint.baseRevision || !validCheckpointTime(cp)
+          || recordingLimitMs(cp.session) !== recordingLimitMs(serverSession)) {
+          throw error('The resume checkpoint does not match the durable recording.', 'RECOVERY_BLOCKED');
+        }
         await local(() => drain(id));
         const durable = await journal.get(id);
         const elapsed = activeRecordingMs(cp, durable.lastDurableMs);
@@ -264,7 +269,7 @@ export function createRecordingRecovery(options = {}) {
           if (!(event.blob instanceof Blob) || event.blob.size === 0) return progress(id);
           const draft = await journal.get(id), segment = draft.segments.find(s => s.id === targetSegment);
           if (!Number.isFinite(event.elapsedMs) || event.elapsedMs < 0) throw error('The recorder supplied an invalid time offset.');
-          const endOffsetMs = Math.min(MAX_RECORDING_MS, Math.max(segment.endOffsetMs, segment.startOffsetMs + Math.round(event.elapsedMs)));
+          const endOffsetMs = Math.min(recordingLimitMs(draft.checkpoint.session), Math.max(segment.endOffsetMs, segment.startOffsetMs + Math.round(event.elapsedMs)));
           const queue = volatile.get(id) || []; queue.push({ blob: event.blob, mimeType: event.mimeType || event.blob.type, segmentId: targetSegment, endOffsetMs, cursor: 0 }); volatile.set(id, queue);
           await drain(id); scheduleSync(id); return await progress(id);
         } catch (cause) { throw report(cause, true); }

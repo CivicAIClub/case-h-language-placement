@@ -1,5 +1,6 @@
 // A durable, browser-local write-ahead journal. No network or media-device access.
 import {validRecordingMime as validMedia, storedMediaBlob} from './recording-format.js';
+import {recordingLimitMs, validCheckpointTime} from './recording-time.js';
 const VERSION = 1;
 const DRAFTS = 'drafts';
 const CHUNKS = 'chunks';
@@ -176,6 +177,12 @@ export function createRecoveryJournal(options = {}) {
   async function write(draft, { drafts, request }) {
     draft.lease = lease();
     validateDraft(draft, maxBytes);
+    // Reject invalid updates without making an older interrupted recording unreadable.
+    const limit = recordingLimitMs(draft.checkpoint.session);
+    if (!validCheckpointTime(draft.checkpoint) || draft.lastDurableMs > limit ||
+        draft.segments.some(segment => segment.endOffsetMs > limit)) {
+      throw error('RECOVERY_INVALID', 'Invalid recovery time. Previously saved clips have been kept.');
+    }
     await request(drafts.put(draft));
     return clone(draft);
   }
@@ -225,6 +232,9 @@ export function createRecoveryJournal(options = {}) {
         if (next.totalBytes !== original.totalBytes || next.lastDurableMs !== original.lastDurableMs) {
           throw error('RECOVERY_INVALID', 'Only committed chunks may change durable byte and time accounting.');
         }
+        if (recordingLimitMs(next.checkpoint?.session) !== recordingLimitMs(original.checkpoint.session)) {
+          throw error('RECOVERY_INVALID', 'A saved interview cannot change timing rules during recovery.');
+        }
         for (const previous of original.segments) {
           const segment = next.segments?.find(item => item.id === previous.id);
           if (!segment || segment.chunkCount !== previous.chunkCount || segment.startOffsetMs !== previous.startOffsetMs
@@ -265,6 +275,7 @@ export function createRecoveryJournal(options = {}) {
         }
         if (segment.state === 'sealed' || segment.sealed === true) throw error('RECOVERY_INVALID', 'A sealed recovery segment cannot accept new chunks.');
         if (index !== segment.chunkCount) throw error('RECOVERY_CHUNK_GAP', 'Recovery chunks must use the next contiguous sequence index.');
+        if (endOffsetMs > recordingLimitMs(draft.checkpoint.session)) throw error('RECOVERY_INVALID', 'Recovery chunk time exceeds the recording limit.');
         if (endOffsetMs < segment.endOffsetMs || endOffsetMs < segment.startOffsetMs) throw error('RECOVERY_INVALID', 'Recovery chunk time offsets must be monotonic.');
         if (segment.mimeType && segment.mimeType !== mimeType) throw error('RECOVERY_INVALID', 'A recorder segment cannot change its media type.');
         if (draft.totalBytes + blob.size > maxBytes) throw error('RECOVERY_CAPACITY', 'This recovery attempt reached its local size limit. Previously saved chunks have been kept.');

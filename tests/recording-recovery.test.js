@@ -369,3 +369,40 @@ test('a checkpoint with no current question stays recoverable without starting a
   assert.equal((await recovery.get(session.id)).segments.length, 1);
   await recovery.release();
 });
+
+test('resuming a guided recording restores both credits and starts the next clip at its durable offset', async () => {
+  const {recovery} = harness(), {session,checkpoint} = fixture();
+  session.conditions = {interviewFlow:'guided-v1',maxDurationMs:240000};
+  await recovery.begin(session, {...checkpoint,elapsedMs:0,questionStartedMs:0});
+  await recovery.checkpoint({...checkpoint, elapsedMs:411000, questionStartedMs:408000, speechWaitMs:50000, playbackMs:150000});
+  await recovery.onChunk(chunk('before', 420000));
+  await recovery.finish({partial:true});
+  await recovery.release();
+  const draft = await recovery.get(session.id);
+  assert.equal(recoveryResumeIssue(draft,session),'');
+  const legacy = {...session,conditions:{}};
+  assert.match(recoveryResumeIssue(draft,legacy),/timing rules/);
+  await assert.rejects(recovery.resume(session.id,legacy),/does not match/);
+  const continued = await recovery.resume(session.id,session);
+  assert.equal(continued.checkpoint.speechWaitMs,50000);
+  assert.equal(continued.checkpoint.playbackMs,150000);
+  assert.equal(continued.checkpoint.questionStartedMs,408000);
+  assert.equal(continued.segments.at(-1).startOffsetMs,420000);
+  await recovery.onChunk(chunk('after',20000));
+  const final = await recovery.finish({partial:true});
+  assert.equal(final.segments.at(-1).endOffsetMs,440000);
+  await recovery.release();
+  await assert.rejects(recovery.resume(session.id,session),/time limit/);
+});
+
+test('a delayed final recorder callback cannot exceed the hard limit for its interview version', async () => {
+  for(const [conditions,limit] of [[{},300000],[{interviewFlow:'guided-v1'},450000]]) {
+    const {recovery} = harness(), {session,checkpoint} = fixture();
+    session.conditions = conditions;
+    await recovery.begin(session, {...checkpoint,elapsedMs:0,questionStartedMs:0});
+    await recovery.onChunk(chunk('late callback',limit+1500));
+    const final = await recovery.finish();
+    assert.equal(final.segments[0].endOffsetMs,limit);
+    await recovery.release();
+  }
+});

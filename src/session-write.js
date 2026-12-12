@@ -1,6 +1,7 @@
 import {getDecisionIssues} from './domain.js';
 import {recordingClips} from './oral-review.js';
 import {studentSnapshot} from './student-attempt.js';
+import {recordingLimitMs} from './recording-time.js';
 
 const failure = (status, code, message) => Object.assign(new Error(message), {status, code});
 const conflict = () => failure(409, 'REVISION_CONFLICT', 'This session was changed in another browser or tab. Refresh the queue before saving or deleting it again.');
@@ -11,6 +12,16 @@ export async function reviewSessionWrite(session, previous, {student, getManifes
   const actual = previous?.revision ?? 0;
   if (expected !== actual || (previous && session.revision === undefined) || actual >= Number.MAX_SAFE_INTEGER) throw conflict();
   if (student && !previous && session.conditions.invited) throw failure(400,'INVALID_INVITATION','Open a placement invitation created by faculty.');
+  // An unused invitation from an earlier release can start with today's clock.
+  // Once recording begins, even a faculty edit must preserve its timeline.
+  if (previous && recordingLimitMs(previous) !== recordingLimitMs(session)) {
+    const unused = previous.conditions?.invited && !previous.conditions.studentStarted &&
+      !previous.complete && !previous.turns.length && !previous.hasRecording && !previous.recordingAttemptId;
+    if (!unused || !student || !session.conditions.studentStarted ||
+        session.conditions.interviewFlow !== 'guided-v1' || await getManifest()) {
+      throw failure(409, 'SESSION_FORMAT_CHANGED', 'The timing rules belong to the original conversation.');
+    }
+  }
   if (student) {
     // New turns cannot supply faculty annotations. Restore only edits that
     // already belong to the confirmed turn in the same session.

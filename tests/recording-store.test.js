@@ -282,3 +282,21 @@ test('limits reject additional segments, total bytes and retired attempts withou
   await writeFile(manifest(), JSON.stringify(full));
   await assert.rejects(append(store, 500, 'too many', 1000), error => error.status === 413);
 });
+
+test('the local recording service caps actual media offsets using the saved interview mode', async t => {
+  for (const [conditions, limit] of [[{},300000],[{interviewFlow:'guided-v1'},450000]]) {
+    const {store,live,reopen} = await fixture(t);
+    live[0].conditions=conditions;
+    await store.beginRecovery('session',{attemptId:'attempt',sessionCreatedAt:createdAt});
+    const open = startOffsetMs => store.createSegment('session','attempt','segment',{mimeType:'video/webm',startOffsetMs});
+    const seal = endOffsetMs => store.sealSegment('session','attempt','segment',{chunkCount:1,endOffsetMs,partial:false});
+    await assert.rejects(open(limit+1), error=>error.status===400);
+    await open(limit-1000);
+    await assert.rejects(append(store,0,'late',limit+1),error=>error.status===400);
+    await append(store,0,'kept',limit);
+    await assert.rejects(seal(limit+1), error=>error.status===400);
+    await seal(limit);
+    const saved=await reopen().getRecovery('session',{verifySealed:true});
+    assert.equal(saved.segments[0].endOffsetMs,limit);
+  }
+});

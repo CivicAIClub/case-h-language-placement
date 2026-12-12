@@ -236,3 +236,17 @@ test('the faculty guide and comparison include the current local mix without aut
   }
   assert.doesNotMatch(page+guide,/\bautoplay\b/);
 });
+
+test('the playback clock measures only playing media, including stops, repeats and stalls',()=>{
+  let time=0, audio;
+  const player=createListeningPlayer(()=>audio={currentTime:0,play(){},pause(){}},()=>time);
+  player.play('one',()=>{});
+  time=5000;assert.equal(player.playedMs,0);
+  audio.onplaying();time+=900;audio.currentTime=.6;
+  assert.equal(player.playedMs,600);
+  time+=2500;assert.equal(player.playedMs,600);
+  player.stop();time+=500;
+  player.play('one',()=>{});audio.onplaying();
+  time+=500;audio.currentTime=10;audio.onended();
+  assert.equal(player.playedMs,1100);
+});
