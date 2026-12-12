@@ -170,7 +170,7 @@ const frameInfo = () => {
   for (const cue of timeline.cues) { if (cue.at <= ms) shape = cue.shape; else break; }
   const voiced = (timeline.levels[frame] ?? 0) > timeline.threshold;
   const d = document.querySelector('#tile [data-rig="mouth-inner"]');
-  return {ms: Math.round(ms), shape: voiced ? shape : 'pause', open: d.getAttribute('visibility') === 'visible', state: window.stripClip.live.state};
+  return {ms: Math.round(ms), shape: voiced ? shape : 'between sounds', open: d.getAttribute('visibility') === 'visible', state: window.stripClip.live.state};
 };
 
 async function strip(browser, guide, tile) {
