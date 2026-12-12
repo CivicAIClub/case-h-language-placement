@@ -2,6 +2,7 @@ import {validateSession} from './storage.js';
 import {normalizeSession} from './domain.js';
 import {studentSnapshot} from './student-attempt.js';
 import {reviewSessionWrite} from './session-write.js';
+import {validRecordingMime, storedMediaBlob, storedMediaSize} from './recording-format.js';
 
 const stores = ['sessions', 'attempts', 'clips'];
 const maxBytes = 100 * 1024 * 1024;
@@ -62,6 +63,18 @@ export function createDeviceRepository({student = false} = {}) {
     for (const segment of manifest?.segments || []) await result(store('clips').delete([id, segment.id]));
     await result(store('attempts').delete(id));
   }
+  async function checkedManifest(store, id) {
+    const manifest = await result(store('attempts').get(id));
+    for (const segment of manifest?.segments || []) {
+      if (!segment.chunkCount || segment.state !== 'sealed') continue;
+      const saved = await result(store('clips').get([id, segment.id]));
+      const expected = segment.chunks.reduce((size, part) => size + part.size, 0);
+      if (saved?.attemptId !== manifest.attemptId || !expected || storedMediaSize(saved) !== expected || (saved.mimeType && saved.mimeType !== segment.mimeType)) {
+        throw conflict('A saved recording clip is missing or incomplete. Keep the recovery copy and retry.');
+      }
+    }
+    return manifest;
+  }
 
   return {
     async ready() {
@@ -78,7 +91,7 @@ export function createDeviceRepository({student = false} = {}) {
       return transaction(stores, 'readwrite', async store => {
         const previous = await result(store('sessions').get(session.id));
         const saved = await reviewSessionWrite(session, previous, {student,
-          getManifest: () => result(store('attempts').get(session.id)),
+          getManifest: () => checkedManifest(store, session.id),
           getWholeHash: async () => (await result(store('clips').get([session.id, 'whole'])))?.hash
         });
         if (!previous && await result(store('sessions').count()) >= 500) throw new Error('This browser has reached 500 practice sessions.');
@@ -99,12 +112,14 @@ export function createDeviceRepository({student = false} = {}) {
     manifest: id => get('attempts', id),
     async archiveSegment(draft, segment, chunks) {
       const id = draft.id;
+      if (!validRecordingMime(segment.mimeType)) throw new Error('This recording format cannot be archived.');
       const parts = chunks.map(({index, sha256, endOffsetMs, blob}) => ({index, sha256, endOffsetMs, size:blob.size}));
       const clip = {id:segment.id, mimeType:segment.mimeType, state:'sealed', startOffsetMs:segment.startOffsetMs,
         endOffsetMs:segment.endOffsetMs, partial:segment.partial, chunkCount:parts.length, chunks:parts};
       if (!parts.length || parts.length !== segment.chunkCount || parts.some((part, i) => part.index !== i)) throw new Error('The browser recording has missing pieces.');
       const blob = new Blob(chunks.map(chunk => chunk.blob), {type:clip.mimeType});
       if (!blob.size || blob.size > maxBytes) throw new Error('This clip exceeds browser storage limits.');
+      const bytes = await blob.arrayBuffer();
       return transaction(stores, 'readwrite', async store => {
         const parent = await result(store('sessions').get(id));
         if (!parent || parent.createdAt !== draft.sessionCreatedAt) throw conflict('This recording belongs to a different practice session.');
@@ -113,14 +128,14 @@ export function createDeviceRepository({student = false} = {}) {
         const existing = manifest.segments.find(item => item.id === clip.id);
         if (existing && JSON.stringify(existing) !== JSON.stringify(clip)) throw conflict('A different version of this clip is already saved.');
         if (!existing) manifest.segments.push(clip);
-        await result(store('clips').put({attemptId:draft.attemptId, blob}, [id, clip.id]));
+        await result(store('clips').put({attemptId:draft.attemptId, bytes, mimeType:clip.mimeType}, [id, clip.id]));
         await result(store('attempts').put(manifest, id));
       });
     },
     async getSegment(id, attemptId, segmentId) {
       const clip = await get('clips', [id, segmentId]);
       if (!clip || clip.attemptId !== attemptId) throw new Error('This clip is unavailable in this browser.');
-      return clip.blob;
+      return storedMediaBlob(clip);
     },
     async discard(id, attemptId) {
       return transaction(stores, 'readwrite', async store => {
@@ -135,12 +150,13 @@ export function createDeviceRepository({student = false} = {}) {
       });
     },
     async saveRecording(id, blob) {
-      if (!(blob instanceof Blob) || !blob.size || blob.size > maxBytes) throw new Error('This recording could not be saved in the browser.');
-      const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
-      const hash = Array.from(new Uint8Array(bytes), byte => byte.toString(16).padStart(2, '0')).join('');
-      await transaction(['clips'], 'readwrite', store => result(store('clips').put({blob, hash}, [id, 'whole'])));
+      if (!(blob instanceof Blob) || !validRecordingMime(blob.type) || !blob.size || blob.size > maxBytes) throw new Error('This recording could not be saved in the browser.');
+      const bytes = await blob.arrayBuffer();
+      const digest = await crypto.subtle.digest('SHA-256', bytes);
+      const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      await transaction(['clips'], 'readwrite', store => result(store('clips').put({bytes, mimeType:blob.type, hash}, [id, 'whole'])));
       return {persistent:true};
     },
-    async getRecording(id) { return (await get('clips', [id, 'whole']))?.blob || null; }
+    async getRecording(id) { return storedMediaBlob(await get('clips', [id, 'whole'])); }
   };
 }

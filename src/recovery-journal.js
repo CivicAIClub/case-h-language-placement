@@ -1,4 +1,5 @@
 // A durable, browser-local write-ahead journal. No network or media-device access.
+import {validRecordingMime as validMedia, storedMediaBlob} from './recording-format.js';
 const VERSION = 1;
 const DRAFTS = 'drafts';
 const CHUNKS = 'chunks';
@@ -12,8 +13,6 @@ const plain = value => value && typeof value === 'object' && !Array.isArray(valu
   && [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const validId = value => typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/.test(value);
 const validTime = value => Number.isSafeInteger(value) && value >= 0;
-const validMedia = value => typeof value === 'string' && value.length <= 200
-  && /^(?:video\/(?:webm|mp4|ogg)|audio\/(?:webm|mp4|ogg|wav|x-wav|mpeg))(?:\s*;\s*codecs=(?:[a-z0-9.,_-]+|"[a-z0-9.,_ -]+"))?$/i.test(value);
 
 function error(code, message, cause) {
   return Object.assign(new Error(message, cause ? { cause } : undefined), { code });
@@ -249,7 +248,8 @@ export function createRecoveryJournal(options = {}) {
       if (!validTime(index) || index >= MAX_CHUNKS || !validTime(endOffsetMs)) throw error('RECOVERY_INVALID', 'Invalid recovery chunk sequence or time offset.');
       if (typeof sha256 !== 'string' || !/^[a-f0-9]{64}$/i.test(sha256)) throw error('RECOVERY_INVALID', 'A valid SHA-256 chunk hash is required.');
       if (!globalThis.crypto?.subtle) throw error('RECOVERY_UNAVAILABLE', 'Chunk digest verification is unavailable; recording cannot safely continue.');
-      const digest = await globalThis.crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+      const bytes = await blob.arrayBuffer();
+      const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
       const actualHash = [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
       if (actualHash !== sha256.toLowerCase()) throw error('RECOVERY_HASH_MISMATCH', 'The chunk bytes do not match their SHA-256 hash. Previously saved chunks have been kept.');
       return mutate(id, async (draft, context) => {
@@ -268,7 +268,7 @@ export function createRecoveryJournal(options = {}) {
         if (endOffsetMs < segment.endOffsetMs || endOffsetMs < segment.startOffsetMs) throw error('RECOVERY_INVALID', 'Recovery chunk time offsets must be monotonic.');
         if (segment.mimeType && segment.mimeType !== mimeType) throw error('RECOVERY_INVALID', 'A recorder segment cannot change its media type.');
         if (draft.totalBytes + blob.size > maxBytes) throw error('RECOVERY_CAPACITY', 'This recovery attempt reached its local size limit. Previously saved chunks have been kept.');
-        await context.request(context.chunks.add({ key, draftId: id, segmentId, index, blob, mimeType, endOffsetMs, sha256: actualHash, size: blob.size }));
+        await context.request(context.chunks.add({ key, draftId: id, segmentId, index, bytes, mimeType, endOffsetMs, sha256: actualHash, size: blob.size }));
         segment.mimeType = mimeType;
         segment.chunkCount++;
         segment.endOffsetMs = endOffsetMs;
@@ -283,7 +283,13 @@ export function createRecoveryJournal(options = {}) {
     async getChunks(id, segmentId) {
       assertId(id); assertId(segmentId);
       return transaction('readonly', async ({ chunks, request }) => (await request(chunks.index('draftId').getAll(id)))
-        .filter(chunk => chunk.segmentId === segmentId).sort((a, b) => a.index - b.index).map(clone));
+        .filter(chunk => chunk.segmentId === segmentId).sort((a, b) => a.index - b.index)
+        .map(row => {
+          const blob = storedMediaBlob(row);
+          if (blob.size !== row.size) throw error('RECOVERY_INVALID', 'The stored clip size has changed.');
+          const {bytes, ...metadata} = row;
+          return {...metadata, blob};
+        }));
     },
     async claim(id) {
       assertId(id);
@@ -312,8 +318,8 @@ export function createRecoveryJournal(options = {}) {
     },
     async remove(id) {
       return mutate(id, async (draft, context) => {
-        const rows = await context.request(context.chunks.index('draftId').getAll(id));
-        for (const row of rows) await context.request(context.chunks.delete(row.key));
+        const keys = await context.request(context.chunks.index('draftId').getAllKeys(id));
+        for (const key of keys) await context.request(context.chunks.delete(key));
         await context.request(context.drafts.delete(id));
         return { removed: true, id: draft.id };
       });

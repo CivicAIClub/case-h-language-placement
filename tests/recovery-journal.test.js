@@ -72,7 +72,10 @@ function fakeIDB() {
             put: value => request(() => { local.get(name).set(value[schema.keyPath], copy(value)); return value[schema.keyPath]; }),
             add: value => request(() => { const key = value[schema.keyPath]; if (local.get(name).has(key)) throw new Error('Constraint'); local.get(name).set(key, copy(value)); return key; }),
             delete: key => request(() => local.get(name).delete(key)),
-            index: index => ({ getAll: query => request(() => values().filter(value => value[schema.indexes.get(index)] === query)) })
+            index: index => ({
+              getAll: query => request(() => values().filter(value => value[schema.indexes.get(index)] === query)),
+              getAllKeys: query => request(() => values().filter(value => value[schema.indexes.get(index)] === query).map(value => value[schema.keyPath]))
+            })
           };
         };
         data.queue.push(() => {

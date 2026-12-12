@@ -11,6 +11,23 @@ export async function reviewSessionWrite(session, previous, {student, getManifes
   const actual = previous?.revision ?? 0;
   if (expected !== actual || (previous && session.revision === undefined) || actual >= Number.MAX_SAFE_INTEGER) throw conflict();
   if (student && !previous && session.conditions.invited) throw failure(400,'INVALID_INVITATION','Open a placement invitation created by faculty.');
+  if (student) {
+    // New turns cannot supply faculty annotations. Restore only edits that
+    // already belong to the confirmed turn in the same session.
+    for (const turn of session.turns) delete turn.transcript;
+    if (Array.isArray(session.recordingRecovery?.unmergedTurns)) {
+      for (const turn of session.recordingRecovery.unmergedTurns) {
+        if (turn && typeof turn === 'object') delete turn.transcript;
+      }
+    }
+  }
+  // The first recording can already be saving before the student submits a turn.
+  // Check the archive inside the same transaction as the invitation reset.
+  if (!student && previous?.conditions?.invited && previous.conditions.studentStarted && !session.conditions.studentStarted) {
+    if (previous.complete || previous.turns.length || previous.hasRecording || previous.recordingAttemptId || await getManifest()) {
+      throw failure(409, 'INVITATION_IN_USE', 'This invitation already has a conversation. Recover it on the original device or create a new invitation.');
+    }
+  }
   if (student && previous) {
     if (!studentSnapshot(previous) || previous.createdAt !== session.createdAt) throw conflict();
     if (previous.complete && previous.recordingPersistent && previous.hasRecording) throw conflict();
@@ -27,7 +44,7 @@ export async function reviewSessionWrite(session, previous, {student, getManifes
   if (student && session.complete && session.hasRecording && session.recordingPersistent) {
     const manifest = await getManifest();
     const clips = manifest?.segments.filter(clip => clip.chunkCount > 0) || [];
-    if (!clips.length || manifest.attemptId !== session.recordingAttemptId ||
+    if (!clips.length || manifest.sessionCreatedAt !== session.createdAt || manifest.attemptId !== session.recordingAttemptId ||
         clips.some(clip => clip.state !== 'sealed') ||
         JSON.stringify(recordingClips(session,clips)) !== JSON.stringify(recordingClips(session))) {
       throw failure(422,'RECORDING_PENDING','Keep this tab open while the recording finishes saving.');
@@ -43,7 +60,7 @@ export async function reviewSessionWrite(session, previous, {student, getManifes
     if (session.recordingAttemptId) {
       const manifest = await getManifest();
       const clips = manifest?.segments.filter(clip => clip.chunkCount > 0) || [];
-      if (!clips.length || manifest.attemptId !== session.recordingAttemptId ||
+      if (!clips.length || manifest.sessionCreatedAt !== session.createdAt || manifest.attemptId !== session.recordingAttemptId ||
           clips.some(clip => clip.state !== 'sealed') ||
           JSON.stringify(recordingClips(session, clips)) !== JSON.stringify(recordingClips(session))) {
         throw failure(422, 'RECORDING_REVIEW_REQUIRED', 'Finish saving the recording and review its current clips before placing.');

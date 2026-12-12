@@ -1,6 +1,7 @@
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { MAX_RECORDING_MS } from './src/recording-time.js';
 
 export const MAX_CHUNK_BYTES = 8 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
@@ -8,13 +9,12 @@ export const MAX_SEGMENTS = 12;
 export const MAX_CHUNKS = 500;
 const MAX_RETIRED_ATTEMPTS = 100;
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
-const MAX_OFFSET_MS = 240000;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value) &&
   [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const exact = (value, keys) => plain(value) && Object.keys(value).sort().join(',') === [...keys].sort().join(',');
-const offset = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_OFFSET_MS;
+const offset = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_RECORDING_MS;
 const date = value => typeof value === 'string' && value.length <= 50 && Number.isFinite(Date.parse(value));
 const sha = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 function failure(status, code, message) { return Object.assign(new Error(message), { status, code }); }
@@ -144,7 +144,15 @@ export function createRecordingStore({ directory, readSessions, atomicWrite, rea
       await persist(state);
       return clone(state.attempt);
     }),
-    getRecovery: safe(async sid => clone((await load(sid)).state.attempt)),
+    getRecovery: safe(async (sid, {verifySealed = false} = {}) => {
+      const {attempt} = (await load(sid)).state;
+      if (verifySealed && attempt) {
+        for (const segment of attempt.segments) {
+          if (segment.state === 'sealed') await verifySegment(sid, attempt.attemptId, segment);
+        }
+      }
+      return clone(attempt);
+    }),
     createSegment: safe(async (sid, aid, segId, options) => {
       checkId(segId);
       if (!exact(options, ['mimeType', 'startOffsetMs']) || !validRecordingMime(options.mimeType) || !offset(options.startOffsetMs)) throw failure(400, 'INVALID_SEGMENT', 'The recording clip format or start time is invalid.');

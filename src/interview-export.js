@@ -1,4 +1,5 @@
 import {exportReport} from './domain.js';
+import {recordingExtension,validRecordingMime} from './recording-format.js';
 
 const crcTable=Array.from({length:256},(_,n)=>{
   let v=n;for(let bit=0;bit<8;bit++)v=(v>>>1)^((v&1)?0xedb88320:0);return v>>>0;
@@ -42,14 +43,13 @@ export async function buildInterviewArchive(session,{getSegment,getWhole,getCurr
   if(!clips.length)throw Error('No saved recording clips are available.');
   for(const [i,clip] of clips.entries()){
     const blob=clip?await getSegment(session.id,session.recordingAttemptId,clip.id):await getWhole(session.id);
-    const match=/^(video|audio)\/(webm|mp4|ogg|wav|x-wav|mpeg)(?:;|$)/i.exec(blob?.type||'');
-    if(!match||!blob.size)throw Error('A recording clip is missing. A complete download could not be prepared.');
-    const subtype=match[2].toLowerCase();
-    const ext=subtype==='x-wav'?'wav':subtype==='mpeg'?'mp3':subtype;
-    const name='clip-'+String(i+1).padStart(2,'0')+'.'+ext,tag=match[1].toLowerCase();
+    if(!validRecordingMime(blob?.type)||!blob.size)throw Error('A recording clip is missing. A complete download could not be prepared.');
+    const name='clip-'+String(i+1).padStart(2,'0')+'.'+recordingExtension(blob.type);
+    const tag=blob.type.toLowerCase().startsWith('audio/')?'audio':'video';
     files.push({name,blob});
     const times=clip&&Number.isFinite(clip.startOffsetMs)&&Number.isFinite(clip.endOffsetMs)?' · '+seconds(clip.startOffsetMs)+' to '+seconds(clip.endOffsetMs):'';
-    players.push(`<h2>Clip ${i+1}${times}${clip?.partial?' · partial capture':''}</h2><${tag} controls preload="none" src="${name}"></${tag}><p><a href="${name}">Open original clip</a></p>`);
+    const format=tag==='audio'?'Audio only':'Video with audio';
+    players.push(`<h2>Clip ${i+1} · ${format}${times}${clip?.partial?' · partial capture':''}</h2><${tag} aria-label="Clip ${i+1}, ${format}" controls preload="none" src="${name}"></${tag}><p><a href="${name}">Open original clip ${i+1}</a></p>`);
   }
   const current=await getCurrent(session.id);
   if(!current||current.createdAt!==session.createdAt||current.revision!==session.revision||current.recordingAttemptId!==session.recordingAttemptId)throw Error('The saved interview changed. Refresh faculty review and export it again.');

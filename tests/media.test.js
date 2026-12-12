@@ -263,6 +263,56 @@ test('does not request devices until open is explicitly called', async t => {
   controller.dispose();
 });
 
+test('a failed camera check waits for an explicit microphone-only choice, then captures Opus without camera access', async t => {
+  const requests = [], input = stream(), chunks = [];
+  input.getTracks().pop();
+  class AudioRecorder extends Recorder {
+    static isTypeSupported(type) { return type === 'audio/webm;codecs=opus'; }
+  }
+  installMedia(t, {
+    navigator:{mediaDevices:{getUserMedia:async constraints => {
+      requests.push(constraints);
+      if (constraints.video) throw Object.assign(new Error('Missing camera'), {name:'NotFoundError'});
+      return input;
+    }}},
+    MediaRecorder:AudioRecorder
+  });
+  const controller = media.createMediaController({onChunk:chunk => chunks.push(chunk)});
+  await assert.rejects(controller.open(), /audio only/);
+  assert.deepEqual(requests,[{audio:true,video:true}]);
+  assert.equal(Recorder.instances.length,0);
+  await controller.open({camera:false});
+  assert.deepEqual(requests[1],{audio:true,video:false});
+  assert.equal(controller.stream.getVideoTracks().length,0);
+  assert.equal(Recorder.instances.length,0);
+  controller.start();
+  const result = await controller.stop();
+  assert.equal(chunks.length,1);
+  assert.equal(chunks[0].mimeType,'audio/webm;codecs=opus');
+  assert.equal(result.blob.type,'audio/webm;codecs=opus');
+  assert.equal(await result.blob.text(),'recorded bytes');
+  controller.dispose();
+  assert.equal(input.getAudioTracks()[0].readyState,'ended');
+});
+
+test('microphone-only capture stops unexpected camera tracks and keeps an audio container label', async t => {
+  const {input} = installMedia(t);
+  const controller = media.createMediaController();
+  await controller.open({camera:false});
+  assert.equal(input.getVideoTracks()[0].readyState,'ended');
+  controller.start();
+  assert.equal((await controller.stop()).mimeType,'audio/webm');
+  controller.dispose();
+});
+
+test('microphone-only permission errors do not request permission for the camera', async t => {
+  installMedia(t, {navigator:{mediaDevices:{getUserMedia:async () => {throw Object.assign(new Error(),{name:'NotAllowedError'});}}}});
+  const controller = media.createMediaController();
+  await assert.rejects(controller.open({camera:false}), error => /microphone/.test(error.message) && !/camera/.test(error.message));
+  assert.equal(controller.stream, null);
+  controller.dispose();
+});
+
 test('clock advances without recorder events; repeated stop shares one nonempty result', async t => {
   const { setNow } = installMedia(t);
   const states = [];

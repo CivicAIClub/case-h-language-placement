@@ -1,4 +1,5 @@
 import {retainUnansweredListening} from './listening.js';
+import {activeRecordingMs, conversationLimitMs} from './recording-time.js';
 
 /** Pure recovery decisions: old drafts never replace newer server work. */
 export function recoveryResumeIssue(draft,current){
@@ -10,7 +11,8 @@ export function recoveryResumeIssue(draft,current){
  if(!draft.checkpoint.session.currentPrompt)return 'This recovery checkpoint has no current question. Finish with the saved clips instead of resuming.';
  if(current.complete)return 'This conversation is already finished. Recover its clips without restoring the old answer draft.';
  if(current.revision!==draft.checkpoint.baseRevision)return 'This session changed after the checkpoint. Saved clips can be recovered without overwriting newer work.';
- const elapsed=Math.max(draft.checkpoint.elapsedMs||0,draft.lastDurableMs||0),limit=draft.checkpoint.session.conditions?.maxDurationMs||240000;
+ const elapsed=activeRecordingMs(draft.checkpoint,draft.lastDurableMs),limit=conversationLimitMs(draft.checkpoint.session);
+ if(!Number.isFinite(elapsed))return 'The saved recording time is invalid. Finish with the saved clips.';
  if(elapsed>=limit)return 'The conversation time limit has been reached. Finish with the saved clips.';
  return '';
 }

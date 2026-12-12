@@ -5,6 +5,8 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import os from 'node:os';
 import { createLocalStore, MAX_RECORDING_BYTES, validSessionId, validRecordingMime } from '../local-store.mjs';
+import { reviewSessionWrite } from '../src/session-write.js';
+import { newSession, respond } from '../src/domain.js';
 
 const fixture = (id = 'practice-one') => ({
   id, createdAt: '2026-10-30T17:00:00.000Z', mode: 'practice',
@@ -18,6 +20,37 @@ async function setup(t) {
   return { dataDir, store: createLocalStore({ dataDir }) };
 }
 const recordingPath = (dataDir, id) => path.join(dataDir, 'recordings', `${createHash('sha256').update(id).digest('hex')}.recording`);
+
+test('student writes cannot create or replace faculty transcripts, including recovered and newly submitted turns', async () => {
+  const start = newSession({mode:'practice', conditions:{entry:'student-placement', responseMode:'recording'}});
+  const first = respond(start, {kind:'recorded', atMs:1000});
+  first.turns[0].transcript = 'Student-supplied text';
+  first.recordingRecovery = {unmergedTurns:[structuredClone(first.turns[0])]};
+  const saved = await reviewSessionWrite(first, null, {student:true});
+  assert.equal(Object.hasOwn(saved.turns[0], 'transcript'), false);
+  assert.equal(Object.hasOwn(saved.recordingRecovery.unmergedTurns[0], 'transcript'), false);
+  saved.turns[0].transcript = 'Faculty-only edit';
+  const next = respond(saved, {kind:'recorded', atMs:2000});
+  for (const turn of next.turns) turn.transcript = 'Student-supplied text';
+  const updated = await reviewSessionWrite(next, saved, {student:true});
+  assert.equal(updated.turns[0].transcript, 'Faculty-only edit');
+  assert.equal(Object.hasOwn(updated.turns[1], 'transcript'), false);
+});
+
+test('a faculty reset cannot reopen an invitation after recording starts, even before the first reply', async t => {
+  const {store} = await setup(t);
+  const input = fixture();
+  input.conditions = {entry:'student-placement', responseMode:'recording', invited:true, studentStarted:true};
+  const saved = await store.save(input);
+  const reset = structuredClone(saved);
+  reset.conditions.studentStarted = false;
+  await store.beginRecovery(saved.id, {attemptId:'first', sessionCreatedAt:saved.createdAt});
+  await assert.rejects(store.save(reset), error => error.status === 409 && error.code === 'INVITATION_IN_USE');
+  assert.equal((await store.list())[0].conditions.studentStarted, true);
+  assert.equal((await store.getRecovery(saved.id)).attemptId, 'first');
+  await store.discardRecovery(saved.id, 'first');
+  assert.equal((await store.save(reset)).conditions.studentStarted, false);
+});
 
 test('sessions survive a new store and returned objects cannot mutate persisted data', async t => {
   const { dataDir, store } = await setup(t);

@@ -1,11 +1,10 @@
 import { createRecoveryJournal } from './recovery-journal.js';
 import { createRecoveryRepository } from './recovery-repository.js';
+import { activeRecordingMs, conversationLimitMs, MAX_RECORDING_MS, validCheckpointTime } from './recording-time.js';
 
 const MAX_PART = 8 * 1024 * 1024;
-const MAX_TIME = 240000;
 const copy = value => structuredClone(value);
 const error = (message, code = 'RECOVERY_FAILED') => Object.assign(new Error(message), { code });
-const boundedTime = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_TIME;
 const stable = value => JSON.stringify(value, (_, item) => item && typeof item === 'object' && !Array.isArray(item)
   ? Object.fromEntries(Object.entries(item).sort(([left], [right]) => left.localeCompare(right))) : item);
 function requireCaptureQuestion(session) {
@@ -45,7 +44,7 @@ export function createRecordingRecovery(options = {}) {
     cp.draft = typeof cp.draft === 'string' ? cp.draft : '';
     cp.sampleId ??= null;
     cp.elapsedMs ??= 0; cp.questionStartedMs ??= 0; cp.conditions ??= {};
-    if (!boundedTime(cp.elapsedMs) || !boundedTime(cp.questionStartedMs) || cp.questionStartedMs > cp.elapsedMs) throw error('Recovery checkpoint times are invalid.', 'RECOVERY_INVALID');
+    if (!validCheckpointTime(cp)) throw error('Recovery checkpoint times are invalid.', 'RECOVERY_INVALID');
     return cp;
   }
   const newSegment = start => ({ id: idFactory('clip'), mimeType: '', startOffsetMs: start, endOffsetMs: start, partial: false, state: 'open', chunkCount: 0, uploadedCount: 0, serviceSealed: false });
@@ -75,6 +74,26 @@ export function createRecordingRecovery(options = {}) {
   async function hash(blob) {
     const digest = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
     return [...new Uint8Array(digest)].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+  async function verifyArchivedBytes(id, attemptId, clip) {
+    if (!service.archiveSegment) {
+      // Repeating the same seal verifies the stored bytes on the local service
+      // without transferring the recording back into the browser.
+      const {chunkCount, endOffsetMs, partial} = clip;
+      await service.seal(id, attemptId, clip.id, {chunkCount, endOffsetMs, partial});
+      return;
+    }
+    const blob = await service.getSegment(id, attemptId, clip.id);
+    if (!(blob instanceof Blob) || !blob.size) throw error('The saved browser clip is missing. Retry to restore it from the recovery copy.');
+    let offset = 0;
+    for (const chunk of clip.chunks) {
+      const part = blob.slice(offset, offset + chunk.size);
+      if (part.size !== chunk.size || await hash(part) !== chunk.sha256) {
+        throw error('The saved browser clip failed verification. Retry to restore it from the recovery copy.');
+      }
+      offset += chunk.size;
+    }
+    if (offset !== blob.size) throw error('The saved browser clip has an unexpected length. The recovery copy was kept.');
   }
   async function drain(id) {
     const queue = volatile.get(id) || [];
@@ -217,15 +236,16 @@ export function createRecordingRecovery(options = {}) {
         const cp = checkpoint ? checkpointValue(serverSession, checkpoint) : copy(draft.checkpoint);
         if (checkpoint && stable(cp) !== stable(draft.checkpoint)) throw error('The proposed resume checkpoint differs from the current saved draft. Refresh before resuming.', 'RECOVERY_BLOCKED');
         requireCaptureQuestion(cp.session);
-        if (cp.baseRevision !== draft.checkpoint.baseRevision || !boundedTime(cp.elapsedMs)) throw error('The resume checkpoint does not match the durable recording.', 'RECOVERY_BLOCKED');
+        if (cp.baseRevision !== draft.checkpoint.baseRevision || !validCheckpointTime(cp)) throw error('The resume checkpoint does not match the durable recording.', 'RECOVERY_BLOCKED');
         await local(() => drain(id));
         const durable = await journal.get(id);
-        if (!boundedTime(durable.lastDurableMs)) throw error('The durable recording time is invalid; recover clips without resuming.', 'RECOVERY_BLOCKED');
+        const elapsed = activeRecordingMs(cp, durable.lastDurableMs);
+        if (!Number.isFinite(elapsed)) throw error('The durable recording time is invalid. Recover clips without resuming.', 'RECOVERY_BLOCKED');
         // A final chunk can outlive the last timed checkpoint. Preserve the
         // exact question and unsent draft while never restarting before media
         // already committed, including retry-buffer bytes just drained above.
         cp.elapsedMs = Math.max(cp.elapsedMs, durable.lastDurableMs);
-        if (cp.elapsedMs >= (cp.session.conditions?.maxDurationMs || MAX_TIME)) throw error('The conversation time limit has been reached; recover clips without resuming.', 'RECOVERY_BLOCKED');
+        if (elapsed >= conversationLimitMs(cp.session)) throw error('The conversation time limit has been reached. Recover clips without resuming.', 'RECOVERY_BLOCKED');
         await sealOpen(id, true);
         const segment = newSegment(cp.elapsedMs);
         await journal.update(id, record => { record.checkpoint = cp; record.segments.push(segment); return record; });
@@ -244,7 +264,7 @@ export function createRecordingRecovery(options = {}) {
           if (!(event.blob instanceof Blob) || event.blob.size === 0) return progress(id);
           const draft = await journal.get(id), segment = draft.segments.find(s => s.id === targetSegment);
           if (!Number.isFinite(event.elapsedMs) || event.elapsedMs < 0) throw error('The recorder supplied an invalid time offset.');
-          const endOffsetMs = Math.min(MAX_TIME, Math.max(segment.endOffsetMs, segment.startOffsetMs + Math.round(event.elapsedMs)));
+          const endOffsetMs = Math.min(MAX_RECORDING_MS, Math.max(segment.endOffsetMs, segment.startOffsetMs + Math.round(event.elapsedMs)));
           const queue = volatile.get(id) || []; queue.push({ blob: event.blob, mimeType: event.mimeType || event.blob.type, segmentId: targetSegment, endOffsetMs, cursor: 0 }); volatile.set(id, queue);
           await drain(id); scheduleSync(id); return await progress(id);
         } catch (cause) { throw report(cause, true); }
@@ -269,7 +289,21 @@ export function createRecordingRecovery(options = {}) {
     async retry(id) {
       if (capturing) throw error('Stop capture before retrying a recovered recording.');
       await syncTail; if (activeId && activeId !== id) await journal.release(activeId); await journal.claim(id); own(id);
-      try { await local(() => drain(id)); await sealOpen(id, true); await scheduleSync(id); return await progress(id); }
+      try {
+        await local(() => drain(id));
+        await sealOpen(id, true);
+        // An archive entry may outlive its blob. An explicit retry must be
+        // able to replace missing bytes even if the metadata still matches.
+        if (service.archiveSegment) await journal.update(id, record => {
+          for (const segment of record.segments) {
+            segment.serviceSealed = false;
+            segment.uploadedCount = 0;
+          }
+          return record;
+        });
+        await scheduleSync(id);
+        return await progress(id);
+      }
       catch (cause) { throw report(cause, true); }
     },
     list: async () => (await journal.list()).map(withBuffers), get: async id => withBuffers(await journal.get(id)),
@@ -291,7 +325,8 @@ export function createRecordingRecovery(options = {}) {
       await syncTail; const draft = await journal.get(id); if (!draft) return { removed: true };
       const result = summary(draft), session = await service.getSession(id);
       if (!result.persistent || result.pendingChunks) throw error('Recording segments are not all durable on the local service.');
-      if (!session?.complete || session.id !== id || session.createdAt !== draft.sessionCreatedAt || !Number.isSafeInteger(session.revision)
+      if (!session?.complete || session.hasRecording === false || session.recordingPersistent === false
+        || session.id !== id || session.createdAt !== draft.sessionCreatedAt || !Number.isSafeInteger(session.revision)
         || session.revision < Math.max(draft.checkpoint.baseRevision, committedSession?.revision || 0)) throw error('Confirmed final complete session metadata is required before removing recovery.');
       const ids = new Set((session.recordingSegments || []).map(segment => segment.id));
       if (session.recordingAttemptId !== draft.attemptId || draft.segments.some(segment => segment.chunkCount > 0 && !ids.has(segment.id))) throw error('Final session metadata does not reference every recording attempt segment.');
@@ -301,11 +336,19 @@ export function createRecordingRecovery(options = {}) {
         const remote = manifest.segments?.find(item => item.id === segment.id), chunks = await journal.getChunks(id, segment.id);
         if (!remote || remote.state !== 'sealed' || remote.chunkCount !== chunks.length || remote.mimeType !== segment.mimeType
           || remote.startOffsetMs !== segment.startOffsetMs || remote.endOffsetMs !== segment.endOffsetMs || remote.partial !== segment.partial
-          || remote.chunks?.length !== chunks.length || remote.chunks.some((item, index) => item.index !== index || item.sha256 !== chunks[index]?.sha256 || item.size !== chunks[index]?.blob.size)) {
+          || remote.chunks?.length !== chunks.length || remote.chunks.some((item, index) => item.index !== index
+            || item.sha256 !== chunks[index]?.sha256 || item.size !== chunks[index]?.blob.size || item.endOffsetMs !== chunks[index]?.endOffsetMs)) {
           throw error('A durable service clip could not be reconfirmed; browser recovery was kept.');
         }
+        await verifyArchivedBytes(id, draft.attemptId, remote);
       }
-      await journal.claim(id); await journal.remove(id); volatile.delete(id);
+      const claimed = await journal.claim(id);
+      if (claimed.attemptId !== draft.attemptId || claimed.totalBytes !== draft.totalBytes
+        || stable(claimed.checkpoint) !== stable(draft.checkpoint) || stable(claimed.segments) !== stable(draft.segments)) {
+        if (activeId !== id) await journal.release(id);
+        throw error('The recording changed during confirmation. The newer recovery copy was kept.');
+      }
+      await journal.remove(id); volatile.delete(id);
       if (activeId === id) { clearInterval(heartbeat); heartbeat = null; activeId = null; segmentId = null; }
       return { removed: true };
     },
