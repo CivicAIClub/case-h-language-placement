@@ -1,6 +1,6 @@
-import { SCENARIOS, PROMPTS, PRACTICE_SEQUENCE, LISTENING_SEQUENCE, preferredResponse } from './examples.js';
+import { SCENARIOS, PROMPTS, PRACTICE_SEQUENCE, LISTENING_SEQUENCE, LEGACY_LISTENING_SEQUENCE, preferredResponse } from './examples.js';
 import { COURSES, CRITERIA_FIELDS, SKILLS, canonicalCourse, CASE_CRITERIA_SOURCE } from './criteria.js';
-import { oralDecisionIssues, literatureOfferingIssue, recordingReviewStatus, recordingClips } from './oral-review.js';
+import { oralDecisionIssues, literatureOfferingIssue, recordingReviewStatus, recordingClips, spokenComparisonHold } from './oral-review.js';
 import {listeningActivity, emptyListeningSupport, listeningPresentation, listeningConditions, validListeningSnapshot, retainUnansweredListening} from './listening.js';
 import {validSpeech,spokenFollowup,compareSpokenTurns} from './spoken-evidence.js';
 export { SCENARIOS } from './examples.js';
@@ -57,7 +57,7 @@ export function newSession({mode='demo',scenarioId='maya',name,coursework={},con
   const scenario=SCENARIOS.find(s=>s.id===scenarioId)||SCENARIOS[0];
   return normalizeSession({
     id:`h-${globalThis.crypto?.randomUUID?.()||`${Date.now()}-${Math.random().toString(36).slice(2)}`}`,
-    createdAt:new Date().toISOString(), mode,scenarioId:scenario.id,conversationVersion:'listening-v1',
+    createdAt:new Date().toISOString(), mode,scenarioId:scenario.id,conversationVersion:mode==='practice'?'listening-v2':'listening-v1',
     learner:{name:cleanText(name)||(mode==='demo'?scenario.name:'Practice learner'),background:mode==='demo'?scenario.background:'Local practice · teacher review required',coursework},conditions,
     turns:[],currentPrompt:promptSnapshot('opening','Begin with a familiar topic and a personal answer.'),
     complete:false,reason:null,
@@ -89,7 +89,8 @@ export function respond(session,{kind='typed',sampleId,text,atMs,speech}={}) {
   if(session.conditions?.responseMode==='recording' && !['recorded','unknown','not-learned'].includes(kind)) {
     throw new Error('Submit a spoken response or choose a no-answer option for this recording.');
   }
-  const withListening=session.conversationVersion==='listening-v1';
+  const independentPast=session.conversationVersion==='listening-v2';
+  const withListening=independentPast||session.conversationVersion==='listening-v1';
   const answerText=cleanText(text);
   if(kind==='typed'&&!answerText) throw new Error('Enter an answer or choose one of the no-answer options.');
   const selected=p.responses.find(r=>r.id===sampleId);
@@ -114,7 +115,7 @@ export function respond(session,{kind='typed',sampleId,text,atMs,speech}={}) {
     reason='A neutral no-answer choice leads to a more focused or different question; it is not a score.';
   } else {
     answer=answer||(kind==='recorded'?'Spoken response · review the recording.':'Unrecognized example · teacher review required.');
-    const sequence=withListening?LISTENING_SEQUENCE:PRACTICE_SEQUENCE;
+    const sequence=independentPast?LISTENING_SEQUENCE:withListening?LEGACY_LISTENING_SEQUENCE:PRACTICE_SEQUENCE;
     const index=sequence.indexOf(p.id);
     nextId=index>=0?sequence[index+1]||null:neutralFollowup(p.id);
     reason='This response is unassessed. Continue the fixed practice sequence; no understanding has been inferred.';
@@ -125,7 +126,7 @@ export function respond(session,{kind='typed',sampleId,text,atMs,speech}={}) {
   }
   const hasSpeech=kind==='recorded' && session.conditions?.responseMode==='recording' && validSpeech(speech);
   if(hasSpeech){
-    const follow=spokenFollowup({kind,promptId:p.id,question:current.es,speech,listeningSupport:current.listeningSupport});
+    const follow=spokenFollowup({kind,independentPast,promptId:p.id,question:current.es,speech,listening:current.listening,listeningSupport:current.listeningSupport});
     if(follow){nextId=follow.next;reason=follow.reason;}
   }
   const next=clone(session);
@@ -166,12 +167,29 @@ function courseLevel(value) {
   return null;
 }
 
+// Invitations initially supply a free-text course. Only an exact catalog name
+// (or an existing alias) can stand in for the faculty's highest-course field.
+function priorCourseLevel(coursework) {
+  const prior=canonicalCourse(coursework.highestCourse||coursework.priorCourses);
+  return COURSES.includes(prior)?courseLevel(prior):null;
+}
+
+function experienceIssue({review,learner:{coursework}}) {
+  if(!review.noPriorExperienceConfirmed)return '';
+  const demonstrated=Object.values(review.criteria).some(value=>!['unassessed','not-yet'].includes(value));
+  return coursework.years>0||priorCourseLevel(coursework)!==null||demonstrated
+    ?'The no-previous-experience confirmation conflicts with recorded coursework or language observations. Check the history and criteria before deciding.'
+    :'';
+}
+
 /** Checks a proposed human decision; never saves or replaces that decision. */
 export function getDecisionIssues(session,proposedCourse,{saving=false}={}) {
   const s=normalizeSession(session), course=canonicalCourse(proposedCourse);
   if(!course)return [];
   if(!COURSES.includes(course))return ['Choose a course from the current department catalog.'];
-  const issues=oralDecisionIssues(s), selectedLevel=courseLevel(course), priorLevel=courseLevel(s.learner.coursework.highestCourse);
+  const issues=oralDecisionIssues(s), selectedLevel=courseLevel(course), priorLevel=priorCourseLevel(s.learner.coursework);
+  const conflict=experienceIssue(s);
+  if(conflict)issues.push(conflict);
   if(saving && !s.conditions.responseMode && s.mode==='practice' && !s.hasRecording && !s.recordingAttemptId && !s.benchmark?.synthetic) {
     issues.push('A saved recording is needed for a spoken placement decision.');
   }
@@ -221,8 +239,7 @@ export function assessSession(session) {
   const consistentCriteria=criteriaComparison.every(c=>c.value!=='unassessed'&&c.source===criteriaSource)&&
     (criteriaSource==='teacher'||criteriaSource==='authored-example'&&s.mode==='demo');
   const coursework=s.learner.coursework;
-  const experienceConflict=review.noPriorExperienceConfirmed&&(coursework.years>0||courseLevel(coursework.highestCourse)!==null||
-    criteriaComparison.some(c=>['comfortable','good','some','consistent'].includes(c.value)));
+  const experienceConflict=experienceIssue(s);
   let suggestedCourse=null;
   if(!experienceConflict&&review.noPriorExperienceConfirmed&&source==='teacher')suggestedCourse='Spanish 1';
   else if(!experienceConflict&&consistentCriteria) {
@@ -239,13 +256,20 @@ export function assessSession(session) {
   for(const skill of ['reading','writing'])if(!validScore(review.scores[skill]))gaps.unshift(`${skill[0].toUpperCase()+skill.slice(1)} has no teacher observation. ${s.written?'Submitted written work remains unassessed until teacher review.':'The conversation alone does not establish this skill.'}`);
   if(evidence.some(e=>e.source==='authored-example')||criteriaComparison.some(c=>c.source==='authored-example'))gaps.unshift('Sample observations are authored illustrations, not live AI analysis.');
   if(evidence.some(e=>e.source==='unassessed'))gaps.unshift('Some answers have no assessed language evidence.');
+  if(s.conditions.responseMode==='recording'&&!turns.some(t=>t.kind==='recorded'&&t.listening&&validListeningSnapshot(t)&&
+      t.listeningSupport.completions>0&&!t.listeningSupport.transcriptShown&&!t.listeningSupport.audioIssue)){
+    gaps.unshift('No recorded passage reply followed complete playback with the passage text hidden and no reported audio issue. Check listening separately.');
+  }
   if(!consistentCriteria&&!review.noPriorExperienceConfirmed)gaps.unshift('All four language criteria need explicit, consistently sourced observations; unknown is not low ability.');
   if(!s.complete||s.reason!=='finished')gaps.unshift('The conversation did not finish its full question sequence. Any criteria below are separately entered observations.');
   let summary='No course comparison yet. Add explicit qualitative criteria; missing observations do not imply Spanish 1.';
   if(suggestedCourse==='Spanish 1')summary='Spanish 1 matches the teacher’s explicit confirmation of no previous experience. This is a qualitative starting point, not a validated placement.';
   else if(suggestedCourse)summary=`${suggestedCourse} matches ${criteriaSource==='teacher'?'the teacher-entered':'the authored example'} qualitative criteria. ${suggestedCourse==='Spanish 4–5 review'?'The supplied language descriptions cannot select Spanish 4 versus Spanish 5. ':''}This is a comparison, not a validated placement; review prior coursework and other skills before a final decision.`;
   const contextFlags=[];
-  if(experienceConflict)contextFlags.push('The no-previous-experience confirmation conflicts with recorded coursework or established language criteria. Reconcile the context before using a comparison.');
+  if(experienceConflict){
+    contextFlags.push(experienceConflict);
+    summary='No course comparison yet. '+experienceConflict;
+  }
   if(review.context.status==='pending')contextFlags.push('Prior coursework and transcript context have not yet been reviewed.');
   if(review.context.status==='unavailable')contextFlags.push('Prior coursework or transcript context was marked unavailable; the teacher must explain the gap in notes.');
   if(!coursework.priorCourses.trim()&&!coursework.highestCourse.trim()&&!coursework.transcriptSummary.trim())contextFlags.push('No prior-course or transcript details have been recorded. Years of study alone are not placement evidence.');
@@ -253,12 +277,11 @@ export function assessSession(session) {
   for(const issue of getDecisionIssues(s,decisionCourse))if(!contextFlags.includes(issue))contextFlags.push(issue);
   const coverage=criteriaComparison.map(c=>({label:c.label,status:c.valueLabel}));
   coverage.push({label:'Reading and writing',status:s.conditions.responseMode?'Outside the oral assessment':validScore(review.scores.reading)&&validScore(review.scores.writing)?'Teacher observations recorded':'Teacher review needed'});
-  const spoken=s.conditions.responseMode==='recording' && s.turns.some(t=>t.speech)?compareSpokenTurns(s.turns):null;
+  const spoken=s.conditions.responseMode==='recording' && turns.some(t=>t.speech)?compareSpokenTurns(turns):null;
   if(spoken){
-    const status=recordingReviewStatus(s);
-    if(!s.complete||s.reason!=='finished')spoken.hold='The interview ended before the full question sequence was submitted.';
-    else if(!['Recording to review','Recording reviewed'].includes(status))spoken.hold='A complete, audible recording is needed for faculty review.';
-    if(spoken.hold)spoken.course=null;
+    const hold=spokenComparisonHold(s);
+    if(hold){spoken.hold=hold;spoken.course=null;}
+    for(const item of spoken.excluded)gaps.push(`Question ${item.turn} excluded from the speech comparison. ${item.reason}`);
   }
   return {source,label,suggestedCourse,spoken,summary,evidence,gaps,coverage,criteriaComparison,criteriaSource,contextFlags,
     needsReview:!COURSES.includes(review.placement)||getDecisionIssues(s,review.placement).length>0};
@@ -317,6 +340,8 @@ export function exportReport(session) {
     'Assessment conditions',...conditionLines(s.conditions),
     ...(a.spoken?['Independent local speech comparison: '+(a.spoken.course||'More evidence needed'),
       'Provisional phrase rules. A faculty member must review the original recording.',
+      ...(a.spoken.hold?['Speech comparison withheld. '+a.spoken.hold]:[]),
+      ...(a.spoken.missing.length?['No independent phrase cues for '+a.spoken.missing.join(', ').toLowerCase()+'.']:[]),
       ...s.turns.flatMap((turn,i)=>turn.speech?[`Question ${i+1} · ${turn.speech.status}: ${turn.speech.text||'No usable transcript'}`]:[])]:[]),
     ...(s.conditions.responseMode?[`Session type: ${s.conditions.responseMode}`,`Recording review: ${recordingReviewStatus(s)}`]:[]),
     ...recordingClips(s).map((clip,index)=>`Clip ${index+1}: ${({reviewed:'Reviewer confirmed audible response',unclear:'Audio unclear, follow-up needed'})[review.clipChecks?.[clip.key]]||'Awaiting faculty review'}`),

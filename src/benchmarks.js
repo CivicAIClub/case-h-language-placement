@@ -85,7 +85,7 @@ function listeningCase(id,title,activityId,kind,support,expectedPresentation) {
 export const BENCHMARK_SUITE = deepFreeze({
   id: 'case-h-local-benchmarks',
   version: '1.2.0',
-  evaluatorVersion: 'oral-listening-2026-12-02-v3',
+  evaluatorVersion: 'oral-listening-2026-12-12-v4',
   source: 'Independently authored synthetic fixtures; not Pablo-approved placement decisions.',
   description: 'Invented cases check qualitative criteria, evidence provenance, coursework, recording requirements and course availability. Placement accuracy needs independent faculty review.',
   cases: [

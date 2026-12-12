@@ -29,13 +29,14 @@ test('the faculty voice comparison offers two manual players and the assessment 
   assert.equal(listeningAudioUrl(garden().currentPrompt.listening.id),'/assets/listening-garden-v1.mp3');
 });
 
-test('a new recorded interview reaches all three original activities and ends with the simple future',()=>{
+test('a new recorded interview reaches all three activities, asks about the speaker’s past and ends with the future',()=>{
   let s=practice(); const heard=[];
   while(!s.complete){
     if(s.currentPrompt.listening){heard.push(s.currentPrompt.listening.id);assert.equal(s.currentPrompt.listening.question,s.currentPrompt.es);}
     s=recorded(s);
   }
   assert.deepEqual(heard,LISTENING_ACTIVITIES.map(a=>a.id));
+  assert.deepEqual(s.turns.map(t=>t.promptId),['opening','listen-garden','past-event','listen-story','opinion','listen-viewpoints','future']);
   assert.equal(s.turns.length,7);assert.equal(s.turns.at(-1).promptId,'future');
   assert.equal(assessSession(s).suggestedCourse,null);
 });
@@ -84,8 +85,10 @@ test('the learner reply stores its own copy of the exact passage and access even
   const report=exportReport(saved);
   assert.ok(report.includes(turn.listening.lines[0].text));assert.ok(report.includes(turn.question));
   assert.match(report,/2 playback starts, 1 complete/);assert.match(report,/Faculty listening cue/);
-  assert.equal(saved.currentPrompt.listening.id,'bread-v1');
-  assert.deepEqual(saved.currentPrompt.listeningSupport,emptyListeningSupport());
+  assert.equal(saved.currentPrompt.id,'past-event');
+  const story=recorded(saved);
+  assert.equal(story.currentPrompt.listening.id,'bread-v1');
+  assert.deepEqual(story.currentPrompt.listeningSupport,emptyListeningSupport());
 });
 
 test('a saved transcript or prompt cannot point to the wrong audio or claim impossible completions',()=>{
@@ -170,4 +173,20 @@ test('finishing with saved clips preserves access to the unanswered passage',()=
   assert.equal(finished.unansweredListening.listeningSupport.transcriptShown,true);
   assert.equal(finished.turns.length,original.turns.length);
   assert.equal(validateSession(finished),true);
+});
+
+test('a resumed original listening interview keeps its sequence',()=>{
+  let s=practice();s.conversationVersion='listening-v1';
+  while(!s.complete)s=recorded(normalizeSession(structuredClone(s)));
+  assert.deepEqual(s.turns.map(t=>t.promptId),['opening','listen-garden','listen-story','opinion','hypothesis','listen-viewpoints','future']);
+});
+
+test('hearing the key details leads to a personal narrative with a simpler fallback',()=>{
+  const spoken=(s,text)=>respond(s,{kind:'recorded',speech:{version:1,source:'local-whisper',status:'heard',text}});
+  const s=garden();
+  Object.assign(s.currentPrompt.listeningSupport,{starts:1,completions:1});
+  const past=spoken(s,'En la biblioteca. Hay que llevar una botella de agua.');
+  assert.equal(past.currentPrompt.id,'past-event');
+  assert.equal(spoken(past,'Ayer fui al parque porque tenía un partido.').currentPrompt.id,'listen-story');
+  assert.equal(spoken(past,'No sé cómo explicarlo.').currentPrompt.id,'past-support');
 });
