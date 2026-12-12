@@ -1,9 +1,32 @@
-import {getDecisionIssues} from './domain.js';
+import {getDecisionIssues, COURSEWORK_FIELDS, reportedCoursework} from './domain.js';
 import {recordingClips} from './oral-review.js';
 import {studentSnapshot} from './student-attempt.js';
 import {courseworkFromReport, validReport} from './student-report.js';
 
 const failure = (status, code, message) => Object.assign(new Error(message), {status, code});
+const hasValue = value => value !== null && value !== undefined && value !== '';
+
+// learner.reportedCoursework lists the coursework fields that hold only the student's own
+// "About you" answers. The teacher review marks each one "Reported by the student" until a
+// teacher edits it. Only these rules write the list:
+//   - the student's report fills empty fields: those fields go on the list;
+//   - an attempt the student made (not a faculty invitation): every field with a value, since
+//     nothing in it came from faculty;
+//   - a faculty save can only take fields off the list, and a field whose value changed comes off.
+function filledFields(before, after) {
+  return COURSEWORK_FIELDS.filter(key => !hasValue(before?.[key]) && hasValue(after?.[key]));
+}
+function withReported(learner, fields) {
+  const next = {...learner};
+  if (fields.length) next.reportedCoursework = fields; else delete next.reportedCoursework;
+  return next;
+}
+function facultyReported(session, previous) {
+  if (!previous) return [];
+  const sent = session.learner?.reportedCoursework, now = session.learner?.coursework, before = previous.learner?.coursework;
+  return reportedCoursework(previous).filter(key =>
+    (sent === undefined || (Array.isArray(sent) && sent.includes(key))) && now?.[key] === before?.[key]);
+}
 const conflict = () => failure(409, 'REVISION_CONFLICT', 'This session was changed in another browser or tab. Refresh the queue before saving or deleting it again.');
 
 // Both storage backends apply these rules inside the transaction that writes the session.
@@ -23,15 +46,22 @@ export async function reviewSessionWrite(session, previous, {student, getManifes
     const report = session.learner?.studentReport;
     session.learner = previous.learner;
     if (previous.learner.studentReport === undefined && validReport(report)) {
-      session.learner = {...previous.learner, studentReport:report, coursework:courseworkFromReport(previous.learner.coursework, report)};
+      const coursework = courseworkFromReport(previous.learner.coursework, report);
+      session.learner = withReported({...previous.learner, studentReport:report, coursework}, filledFields(previous.learner.coursework, coursework));
     }
     for (const turn of session.turns) {
       const savedTurn = previous.turns.find(item => item.id === turn.id);
       if (savedTurn?.transcript !== undefined) turn.transcript = savedTurn.transcript;
     }
-  } else if (student && validReport(session.learner?.studentReport)) {
+  } else if (student) {
     // A new attempt: the report fills the empty coursework fields for the teacher to check.
-    session.learner = {...session.learner, coursework:courseworkFromReport(session.learner.coursework, session.learner.studentReport)};
+    if (validReport(session.learner?.studentReport)) {
+      session.learner = {...session.learner, coursework:courseworkFromReport(session.learner.coursework, session.learner.studentReport)};
+    }
+    const coursework = session.learner?.coursework;
+    if (session.learner) session.learner = withReported(session.learner, COURSEWORK_FIELDS.filter(key => hasValue(coursework?.[key])));
+  } else if (session.learner) {
+    session.learner = withReported(session.learner, facultyReported(session, previous));
   }
   const responseMode = session.conditions.responseMode;
   if (student && session.complete && session.hasRecording && session.recordingPersistent) {

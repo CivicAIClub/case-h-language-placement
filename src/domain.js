@@ -190,12 +190,23 @@ function courseLevel(value) {
   return null;
 }
 
+/** Coursework fields that still hold only the student's own "About you" answers, because no
+ *  teacher has edited them since (session-write.js keeps learner.reportedCoursework). */
+export const COURSEWORK_FIELDS=['years','priorCourses','highestCourse','learningSetting','transcriptSummary'];
+export function reportedCoursework(session) {
+  const list=session?.learner?.reportedCoursework;
+  return Array.isArray(list)?COURSEWORK_FIELDS.filter(key=>list.includes(key)):[];
+}
+
 /** Checks a proposed human decision; never saves or replaces that decision. */
 export function getDecisionIssues(session,proposedCourse,{saving=false}={}) {
   const s=normalizeSession(session), course=canonicalCourse(proposedCourse);
   if(!course)return [];
   if(!COURSES.includes(course))return ['Choose a course from the current department catalog.'];
-  const issues=oralDecisionIssues(s), selectedLevel=courseLevel(course), priorLevel=courseLevel(s.learner.coursework.highestCourse);
+  // A highest prior course that only the student reported is not a course to explain a lower
+  // placement against: the reason is needed once a teacher has entered or confirmed it.
+  const reportedOnly=reportedCoursework(s).includes('highestCourse');
+  const issues=oralDecisionIssues(s), selectedLevel=courseLevel(course), priorLevel=reportedOnly?null:courseLevel(s.learner.coursework.highestCourse);
   if(saving && !s.conditions.responseMode && s.mode==='practice' && !s.hasRecording && !s.recordingAttemptId && !s.benchmark?.synthetic) {
     issues.push('A saved recording is needed for a spoken placement decision.');
   }
@@ -324,6 +335,7 @@ function listeningReportLines(turn) {
 
 export function exportReport(session) {
   const s=normalizeSession(session), a=assessSession(s), review=s.review, coursework=s.learner.coursework;
+  const reported=reportedCoursework(s), from=(key,text)=>reported.includes(key)&&!/reported by the student/i.test(text)?' (reported by the student)':'';
   const final=COURSES.includes(review.placement)?review.placement:'Not recorded';
   const rubric=SKILLS.filter(skill=>validScore(review.scores[skill.id]))
     .map(skill=>`${skill.label}: ${review.scores[skill.id]} / 4 (teacher-entered observation)`);
@@ -335,9 +347,9 @@ export function exportReport(session) {
     `Learner: ${s.learner?.name||'Practice learner'}`,`Date: ${s.createdAt}`,
     `Mode: ${s.mode==='demo'?'Guided simulated example':'Local practice'}`,`Evidence: ${a.label}`,'',
     ...(reportLines(s.learner.studentReport).length?['Reported by the student',...reportLines(s.learner.studentReport).map(([label,value])=>`${label}: ${value}`),'']:[]),
-    'Prior coursework and context',`Years of study: ${coursework.years??'Not recorded'}`,
-    `Prior courses: ${coursework.priorCourses||'Not recorded'}`,`Highest prior course: ${coursework.highestCourse||'Not recorded'}`,
-    `Learning setting: ${coursework.learningSetting||'Not recorded'}`,`Transcript/coursework summary: ${coursework.transcriptSummary||'Not recorded'}`,
+    'Prior coursework and context',`Years of study: ${coursework.years??'Not recorded'}${from('years','')}`,
+    `Prior courses: ${coursework.priorCourses||'Not recorded'}${from('priorCourses',coursework.priorCourses)}`,`Highest prior course: ${coursework.highestCourse||'Not recorded'}${from('highestCourse','')}`,
+    `Learning setting: ${coursework.learningSetting||'Not recorded'}${from('learningSetting','')}`,`Transcript/coursework summary: ${coursework.transcriptSummary||'Not recorded'}${from('transcriptSummary',coursework.transcriptSummary)}`,
     `Context review status: ${review.context.status}`,`No previous experience confirmed by teacher: ${review.noPriorExperienceConfirmed?'Yes':'No'}`,
     `Repeat/lower-course rationale: ${review.context.repeatRationale||'Not recorded'}`,...a.contextFlags.map(flag=>`- ${flag}`),'',
     ...(earlyFinishNote(s)?[earlyFinishNote(s),'']:[]),
