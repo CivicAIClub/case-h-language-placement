@@ -166,7 +166,9 @@ html.student-placement{scroll-behavior:auto}
 .student-interview.is-thanking #send-reply,.student-interview.is-thanking .skip-answer{display:none}
 
 /* The conversation as a video call. The guide fills most of the stage; the student's camera
-   is a tile beside it. Captions sit under the guide. On a phone the tiles stack. */
+   is a tile beside it. Captions sit under the guide. On a phone (600 px and under, at the end
+   of this file) the camera becomes an inset in the guide tile and the answer block docks to
+   the bottom of the screen. */
 .interview-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:20px}
 .interview-time{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .record-dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--pf-crimson)}
@@ -197,12 +199,16 @@ html.student-placement{scroll-behavior:auto}
 .stu-audio[data-action="play-listening"]{min-width:16rem}
 .student-site :is(#student-play,#send-reply)>span:first-child{display:inline-flex}
 .hearing-issue{margin-top:4px}
-.student-answer{display:flex;flex-direction:column;justify-content:space-between;gap:14px;padding:22px 28px;border-left:1px solid var(--pf-line)}
+.student-answer{display:flex;flex-direction:column;gap:14px;padding:22px 28px;border-left:1px solid var(--pf-line)}
+.answer-copy{flex:1 1 auto}
 .student-answer h3{font-size:16px}
 .student-answer p{margin-top:4px;font-size:14px;color:var(--pf-muted)}
 .student-answer .stu-primary{width:100%}
-.skip-answer,.interview-foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px;padding:10px 0}
-.skip-answer>span{color:var(--pf-muted)}
+/* The two "unfamiliar" choices sit under the answer button, in the same block. */
+.skip-answer,.interview-foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+.skip-answer{margin-top:-6px}
+.skip-answer>span{flex-basis:100%;padding-top:2px;color:var(--pf-muted)}
+.interview-foot{padding:10px 0}
 .interview-foot{justify-content:space-between;border-top:1px solid var(--pf-line-paper);font-size:13px;color:var(--pf-muted)}
 
 /* Finish and the other result screens: one white sheet. The guide says goodbye. */
@@ -301,7 +307,6 @@ html.student-placement{scroll-behavior:auto}
   .student-play-actions{gap:8px 16px}
   .stu-audio,.stu-audio[data-action="play-listening"]{min-width:0;flex:1 1 9rem;padding-inline:14px}
   .question-instruction{margin-bottom:10px}
-  .skip-answer>span{flex-basis:100%;padding-top:6px}
   .student-result--guide{grid-template-columns:minmax(0,1fr)}
   .result-guide{flex-direction:row;align-items:stretch;border-right:0;border-bottom:1px solid var(--pf-line)}
   .result-guide-art{width:120px;flex:none;aspect-ratio:1}
@@ -309,12 +314,56 @@ html.student-placement{scroll-behavior:auto}
   .result-body>.stu-secondary,.result-body>.stu-primary{width:100%}
   .student-dialog{padding:22px}
 }
+/* A phone call, 600 px wide and under. The guide fills the call tile, and the student's camera
+   is a small inset in its top corner. Captions sit over the bottom of the tile, and the guide
+   is lifted above them, so the mouth stays in view while the guide talks. The answer block
+   (the answer button and the two "unfamiliar" choices) is docked to the bottom of the screen
+   for the whole conversation, so no one scrolls to answer. */
+@media (max-width:600px){
+  .student-interview{
+    --call-tile-w:calc(100vw - 2 * var(--pf-gutter) - 12px);
+    --call-tile-h:min(calc(var(--call-tile-w) * .75),max(170px,calc(100vh - 470px)))
+  }
+  @supports (height:100svh){.student-interview{--call-tile-h:min(calc(var(--call-tile-w) * .75),max(170px,calc(100svh - 470px)))}}
+  .interview-heading{margin-bottom:10px;gap:4px 16px}
+  .call-grid{position:relative;display:block}
+  .call-main{display:flex;flex-direction:column;min-height:var(--call-tile-h)}
+  /* The guide keeps at least 62% of the tile: in its art the mouth sits about 57% to 75% down. */
+  .call-guide-tile{flex:1 0 auto;min-height:calc(var(--call-tile-h) * .62)}
+  .call-guide{position:absolute;inset:0;width:auto;height:auto;aspect-ratio:auto}
+  .call-captions{flex:none;padding:8px 12px 10px}
+  .call-captions p{font-size:15px;line-height:1.4}
+  .call-you-tile{position:absolute;z-index:1;top:12px;right:12px;width:22%;min-width:62px;height:auto;min-height:0;aspect-ratio:3/4;outline:1px solid var(--pf-black)}
+  .call-plate--you{padding:2px 6px 3px}
+  .call-plate--you .call-you{font-size:11px}
+  .call-plate--you .call-status{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .question-area{padding:14px 16px 16px}
+  .question-instruction{margin:4px 0 8px;font-size:13px}
+  /* The dock. */
+  .student-answer{position:fixed;z-index:5;left:0;right:0;bottom:0;gap:8px;padding:10px var(--pf-gutter) calc(10px + env(safe-area-inset-bottom,0px));background:var(--pf-white);border:0;border-top:1px solid var(--pf-ink)}
+  .answer-copy{flex:none}
+  .student-answer h3{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .student-answer p{margin:0;font-size:13px;line-height:1.4}
+  .skip-answer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;margin:0}
+  .skip-answer>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .skip-answer .stu-link{justify-content:center;min-height:44px;padding:4px 6px;border:1px solid var(--pf-line-paper);text-align:center;letter-spacing:.1em}
+  /* Room under the page, so the end of it scrolls clear of the dock. */
+  .student-site:has(.student-answer){padding-bottom:210px}
+  html:has(.student-answer){scroll-padding-bottom:210px}
+}
 @media (max-width:360px){
   .guide-choice{padding-inline:12px}
   .guide-options{gap:6px}
   .guide-option-text{padding-inline:6px}
   .guide-option-mark{padding-inline:6px}
   .guide-greeting{padding-inline:12px}
+  /* The call's heading stays on one line, so the call tile starts higher, and the question
+     area is a little tighter, so on a 568 px tall screen the guide, the question, Play and Read
+     all fit above the docked answer block. */
+  .student-interview h1{font-size:24px}
+  .question-area{padding:12px 14px}
+  .question-area h2{margin-top:2px;font-size:21px}
+  .question-instruction{margin:2px 0 6px}
   /* Five steps (About you added) still fit on one line at 320 px. */
   .placement-progress li{gap:4px}
   .placement-progress li+li::before{min-width:4px;margin:0 2px 0 0}

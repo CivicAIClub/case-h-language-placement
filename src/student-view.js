@@ -180,8 +180,9 @@ export function updateStudentThanks(root) {
 }
 
 // The conversation as a video call: the guide fills most of the stage, the student's own
-// camera is a tile beside it (stacked on a phone), and the Spanish text appears as captions
-// under the guide when the student chooses Read question.
+// camera is a tile beside it, and the Spanish text appears as captions under the guide when
+// the student chooses Read question. The answer button and the two "unfamiliar" choices share
+// one block (.student-answer), so on a phone student.css can keep that block on screen.
 export function studentConversation(publicDemo = false, chosen) {
   const guide = studentGuide(chosen);
   return `<section class="student-interview"><div class="interview-heading"><h1>Conversation with ${guide.name}</h1>
@@ -199,9 +200,9 @@ export function studentConversation(publicDemo = false, chosen) {
       <div class="student-play-actions"><button class="stu-audio" id="student-play"><span aria-hidden="true"></span><span></span></button>
       <button class="stu-link" id="student-read" aria-controls="student-question-text"></button></div>
       <button class="stu-link hearing-issue" data-action="audio-issue" hidden>I can’t hear the passage</button></div>
-    <div class="student-answer"><div><h3>Your answer</h3><p id="answer-guidance" role="status"></p></div>
-      <button class="stu-primary" id="send-reply" data-action="send-reply" aria-describedby="answer-guidance"><span aria-hidden="true"></span><span></span></button></div></div>
-    <div class="skip-answer"><span>If this is unfamiliar</span><button class="stu-link" data-action="unknown">I don’t understand</button><button class="stu-link" data-action="not-learned">I haven’t learned this yet</button></div>
+    <div class="student-answer"><div class="answer-copy"><h3>Your answer</h3><p id="answer-guidance" role="status"></p></div>
+      <button class="stu-primary" id="send-reply" data-action="send-reply" aria-describedby="answer-guidance"><span aria-hidden="true"></span><span></span></button>
+      <div class="skip-answer" role="group" aria-labelledby="skip-label"><span id="skip-label">If this is unfamiliar</span><button class="stu-link" data-action="unknown">I don’t understand</button><button class="stu-link" data-action="not-learned">I haven’t learned this yet</button></div></div></div>
     <div class="interview-foot"><span id="recording-durability"></span><button class="stu-link" data-action="student-finish">Finish early</button></div></section>
     <dialog id="finish-dialog" class="student-dialog" aria-labelledby="end-title"><h2 id="end-title">Finish your conversation?</h2><p>Your camera and microphone will stop. ${publicDemo ? 'Your practice answers will be saved in this browser.' : 'The answers recorded so far will be saved for faculty review.'}</p>
     <div class="step-actions"><button class="stu-primary" data-action="student-submit">Finish and submit</button><form method="dialog"><button class="stu-secondary" autofocus>Keep talking</button></form></div></dialog>`;

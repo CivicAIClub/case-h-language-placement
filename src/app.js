@@ -1,4 +1,4 @@
-import {COURSES,SCENARIOS,newSession,getResponseOptions,respond,finishSession,assessSession,makeDemoSession,exportReport,normalizeSession,canonicalCourse,getDecisionIssues,CRITERIA_FIELDS,PLACEMENT_CRITERIA,earlyFinishNote} from './domain.js';
+import {COURSES,SCENARIOS,newSession,getResponseOptions,respond,finishSession,assessSession,makeDemoSession,exportReport,normalizeSession,canonicalCourse,getDecisionIssues,CRITERIA_FIELDS,PLACEMENT_CRITERIA,earlyFinishNote,reportedCoursework} from './domain.js';
 import {createRepository} from './storage.js';
 import {createServerRepository} from './server-repository.js';
 import {createDeviceRepository} from './device-repository.js';
@@ -161,7 +161,7 @@ function shell(content){
     else micMeter.stop();
     if(!$('dialog[open]')){
       if(changed && previous){$('#main').focus({preventScroll:true});window.scrollTo(0,0);}
-      else if(nextQuestion && !changed)$('#student-prompt-title').focus();
+      else if(nextQuestion && !changed){const title=$('#student-prompt-title');if(showQuestion())title.focus({preventScroll:true});else title.focus();}
       else if(!changed && focused && !focused.isConnected){
         const replacement=focused.id?document.getElementById(focused.id):focused.dataset.action&&host.querySelector(`[data-action="${CSS.escape(focused.dataset.action)}"]`);
         replacement?.focus({preventScroll:true});
@@ -179,6 +179,20 @@ function shell(content){
 }
 // ---- The student's call with the guide ----
 function callGuide(){return guideMounts.get($('.call-guide'));}
+// A new question on a phone, where the answer block is docked to the bottom of the screen
+// (student.css): keep the guide and the question in view without a big jump. Scrolls only when
+// needed: back up to the guide if the student scrolled past it, or down far enough to show Play
+// and Read above the dock (with room for their labels and the dock to grow once the audio
+// starts), never past the top of the guide. Returns false on a larger screen, where focusing the
+// question's title is enough.
+function showQuestion(){
+  const grid=$('.call-grid'),actions=$('.student-play-actions'),dock=$('.student-answer');
+  if(!grid||!actions||!dock||getComputedStyle(dock).position!=='fixed')return false;
+  const top=grid.getBoundingClientRect().top,hidden=actions.getBoundingClientRect().bottom+32-dock.getBoundingClientRect().top;
+  const by=top<0?top:hidden>0?Math.min(hidden,top):0;
+  if(by)window.scrollBy(0,by);
+  return true;
+}
 // Puts the call's guide in the state that fits what is happening, unless it is in a moment
 // of its own (asking a question, a kind smile, a thinking beat). Returns the state shown.
 function syncCallGuide(){
@@ -230,9 +244,13 @@ function render(){
   const views={intake:()=>shell(intakeView(state.intakeRegistered)),overview:renderOverview,setup:renderSetup,conversation:renderConversation,complete:renderComplete,saving:renderSaving,review:renderReview,guide:renderGuide,huerto:()=>shell(gardenVoiceComparison(esc)),evaluation:renderEvaluation,recovery:renderRecovery,resume:renderResume,about:renderAbout};
   (views[state.route]||renderOverview)();
 }
-function courseworkForm(cw){
+// reported: the fields that hold only the student's About you answers. Each one is marked
+// "Reported by the student" right under the field until a teacher edits it (see teacherEdited).
+// The mark sits inside the <label>, so a screen reader reads it with the field's name.
+function courseworkForm(cw,reported=[]){
   const attr=key=>`data-review-coursework="${key}"`;
-  return `<div class="coursework-grid"><label>Years studying Spanish<input type="number" min="0" max="20" step="0.5" ${attr('years')} value="${cw.years??''}" placeholder="Unknown"></label><label>Highest prior course<select ${attr('highestCourse')}>${optionList(COURSES,cw.highestCourse,'Unknown / other curriculum')}</select></label></div><label>Previous Spanish courses<input ${attr('priorCourses')} maxlength="600" value="${esc(cw.priorCourses)}" placeholder="Invented example: Spanish 1 and Spanish 2"></label><label>Learning setting<select ${attr('learningSetting')}>${optionList(['Classroom','Home / heritage language','Classroom and home','Self-study','Other'],cw.learningSetting,'Not recorded')}</select></label><label>Transcript / coursework summary<textarea rows="3" ${attr('transcriptSummary')} maxlength="2000" placeholder="Use an invented summary of prior courses and relevant evidence. No transcript upload is needed.">${esc(cw.transcriptSummary)}</textarea></label><p class="field-help">Course names differ between schools. Years and course history provide context; they do not set a placement.</p>`;
+  const mark=key=>reported.includes(key)?'<span class="reported-tag">Reported by the student</span>':'';
+  return `<div class="coursework-grid"><label>Years studying Spanish<input type="number" min="0" max="20" step="0.5" ${attr('years')} value="${cw.years??''}" placeholder="Unknown">${mark('years')}</label><label>Highest prior course<select ${attr('highestCourse')}>${optionList(COURSES,cw.highestCourse,'Unknown / other curriculum')}</select>${mark('highestCourse')}</label></div><label>Previous Spanish courses<input ${attr('priorCourses')} maxlength="600" value="${esc(cw.priorCourses)}" placeholder="Invented example: Spanish 1 and Spanish 2">${mark('priorCourses')}</label><label>Learning setting<select ${attr('learningSetting')}>${optionList(['Classroom','Home / heritage language','Classroom and home','Self-study','Other'],cw.learningSetting,'Not recorded')}</select>${mark('learningSetting')}</label><label>Transcript / coursework summary<textarea rows="3" ${attr('transcriptSummary')} maxlength="2000" placeholder="Use an invented summary of prior courses and relevant evidence. No transcript upload is needed.">${esc(cw.transcriptSummary)}</textarea>${mark('transcriptSummary')}</label><p class="field-help">Course names differ between schools. Years and course history provide context; they do not set a placement.</p>`;
 }
 function renderOverview(){
   const chosen=scenario(state.selected);
@@ -290,9 +308,15 @@ function filteredSessions(){
   });
 }
 function queueRows(){return filteredSessions().map((item,i)=>`<button class="queue-row ${item.id===state.reviewId?'selected':''}" data-action="open-review" data-id="${esc(item.id)}"><span class="person person-${i%3}">${esc(initials(item.learner.name))}</span><span><strong>${esc(item.learner.name)}</strong><small class="queue-status pf-status pf-status--${statusKind(item)}">${esc(statusLabel(item))}</small><span class="queue-type">${sessionLabel(item)}</span></span></button>`).join('')||'<p class="muted">No sessions match this search.</p>';}
+// A teacher's edit makes a coursework field the teacher's: it is no longer only the student's
+// report, so its mark comes off (and the lower-course reason rule applies to it again).
+function teacherEdited(s,key,el){
+  if(Array.isArray(s.learner.reportedCoursework))s.learner.reportedCoursework=s.learner.reportedCoursework.filter(item=>item!==key);
+  el.closest('label')?.querySelector('.reported-tag')?.remove();
+}
 function contextReview(s,a){
   const reported=reportLines(s.learner.studentReport);
-  return `<section id="coursework-review" class="review-section"><div class="section-heading"><div><h3>Prior coursework</h3><p>Pablo considers the incoming transcript and previous courses for Spanish 2 and higher.</p></div></div>${reported.length?`<div class="student-report" role="group" aria-labelledby="student-report-title"><h4 id="student-report-title" class="student-report-title">Reported by the student</h4><dl class="student-report-list">${reported.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><p class="field-help">Answered before the conversation. Empty fields below started from these answers; edit them if the transcript says otherwise.</p></div>`:''}${courseworkForm(s.learner.coursework||emptyCoursework())}<label>Teacher’s context review<select id="context-status">${optionList([{value:'pending',label:'Not reviewed yet'},{value:'reviewed',label:'I considered the coursework / transcript summary'},{value:'unavailable',label:'Context unavailable · explain in teacher notes'}],s.review.context?.status||'pending')}</select></label><label class="spaced">Reason for repeating or choosing a lower course<textarea id="repeat-rationale" rows="2" maxlength="2000" placeholder="Required when the final course repeats or precedes the highest prior course.">${esc(s.review.context?.repeatRationale)}</textarea></label>${a.contextFlags?.length?`<ul class="context-flags">${a.contextFlags.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}</section>`;
+  return `<section id="coursework-review" class="review-section"><div class="section-heading"><div><h3>Prior coursework</h3><p>Pablo considers the incoming transcript and previous courses for Spanish 2 and higher.</p></div></div>${reported.length?`<div class="student-report" role="group" aria-labelledby="student-report-title"><h4 id="student-report-title" class="student-report-title">Reported by the student</h4><dl class="student-report-list">${reported.map(([label,value])=>`<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('')}</dl><p class="field-help">Answered before the conversation. Fields below marked Reported by the student came from these answers; the mark goes away when you edit the field.</p></div>`:''}${courseworkForm(s.learner.coursework||emptyCoursework(),reportedCoursework(s))}<label>Teacher’s context review<select id="context-status">${optionList([{value:'pending',label:'Not reviewed yet'},{value:'reviewed',label:'I considered the coursework / transcript summary'},{value:'unavailable',label:'Context unavailable · explain in teacher notes'}],s.review.context?.status||'pending')}</select></label><label class="spaced">Reason for repeating or choosing a lower course<textarea id="repeat-rationale" rows="2" maxlength="2000" placeholder="Required when the final course repeats or precedes the highest prior course, unless only the student reported that course.">${esc(s.review.context?.repeatRationale)}</textarea></label>${a.contextFlags?.length?`<ul class="context-flags">${a.contextFlags.map(f=>`<li>${esc(f)}</li>`).join('')}</ul>`:''}</section>`;
 }
 function criteriaReview(s,a){
  return `<section id="criteria-review" class="review-section"><div class="section-heading"><div><h3>Compare Pablo’s criteria</h3><p>Record what the evidence shows. An unassessed item supplies no proficiency judgment.</p></div><button class="text-button" data-action="nav" data-route="guide">View full guide</button></div><div class="criteria-inputs">${CRITERIA_FIELDS.map(f=>`<label>${esc(f.label)}<select data-criterion="${esc(f.id)}">${optionList(f.options,s.review.criteria?.[f.id]||'unassessed')}</select><small>${s.review.criteriaSources?.[f.id]==='authored-example'?'Authored example observation':s.review.criteriaSources?.[f.id]==='teacher'?'Teacher-entered observation':'Not assessed'}</small></label>`).join('')}</div><label class="check-label"><input id="no-prior-experience" type="checkbox" ${s.review.noPriorExperienceConfirmed?'checked':''}><span>I reviewed the history and confirm there is no prior Spanish experience.</span></label><p class="fineprint">This confirmation is a teacher observation. Years entered by a learner never choose a placement automatically. Honors and Spanish 4 versus 5 still need professional judgment.</p></section>`;
@@ -1023,7 +1047,7 @@ document.addEventListener('input',event=>{
  if(el.id==='review-notes'){s.review.notes=el.value;saveReview();updateIssues();}
  if(el.id==='repeat-rationale'){s.review.context.repeatRationale=el.value;saveReview();updateIssues();}
  if(el.dataset.transcript){const t=s.turns.find(t=>t.id===el.dataset.transcript);if(t){t.transcript=el.value;saveReview();}}
- if(el.dataset.reviewCoursework){const key=el.dataset.reviewCoursework;s.learner.coursework[key]=key==='years'?(el.value===''?null:Number(el.value)):el.value;saveReview();updateIssues();}
+ if(el.dataset.reviewCoursework){const key=el.dataset.reviewCoursework;s.learner.coursework[key]=key==='years'?(el.value===''?null:Number(el.value)):el.value;teacherEdited(s,key,el);saveReview();updateIssues();}
 });
 document.addEventListener('change',async event=>{
  const el=event.target;
@@ -1055,7 +1079,7 @@ document.addEventListener('change',async event=>{
  if(el.id==='no-prior-experience'){s.review.noPriorExperienceConfirmed=el.checked;await saveReview();render();}
  if(el.dataset.criterion){s.review.criteria[el.dataset.criterion]=el.value;s.review.criteriaSources[el.dataset.criterion]=el.value==='unassessed'?'unassessed':'teacher';await saveReview();render();}
  if(el.dataset.skill){s.review.scores[el.dataset.skill]=el.value?Number(el.value):null;await saveReview();}
- if(el.dataset.reviewCoursework){const key=el.dataset.reviewCoursework;s.learner.coursework[key]=key==='years'?(el.value===''?null:Number(el.value)):el.value;await saveReview();updateIssues();}
+ if(el.dataset.reviewCoursework){const key=el.dataset.reviewCoursework;s.learner.coursework[key]=key==='years'?(el.value===''?null:Number(el.value)):el.value;teacherEdited(s,key,el);await saveReview();updateIssues();}
 });
 window.addEventListener('beforeunload',e=>{if(state.current&&!state.current.complete&&state.route==='conversation'){e.preventDefault();e.returnValue='';}});
 window.addEventListener('pagehide',()=>{listeningPlayer.stop();solPlayer.stop();micMeter.stop();cancelLocalAnswer(true);cancelSpeech();const stopping=media.stop();media.dispose();stopping.finally(()=>recovery.release()).catch(()=>{});});
