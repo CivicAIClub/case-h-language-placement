@@ -2,7 +2,7 @@ import { SCENARIOS, PROMPTS, PRACTICE_SEQUENCE, LISTENING_SEQUENCE, LEGACY_LISTE
 import { COURSES, CRITERIA_FIELDS, SKILLS, canonicalCourse, CASE_CRITERIA_SOURCE } from './criteria.js';
 import { oralDecisionIssues, literatureOfferingIssue, recordingReviewStatus, recordingClips, spokenComparisonHold } from './oral-review.js';
 import {listeningActivity, emptyListeningSupport, listeningPresentation, listeningConditions, validListeningSnapshot, retainUnansweredListening} from './listening.js';
-import {validSpeech,spokenFollowup,compareSpokenTurns} from './spoken-evidence.js';
+import {validSpeech,spokenFollowup,guidedFollowup,compareSpokenTurns} from './spoken-evidence.js';
 export { SCENARIOS } from './examples.js';
 export { COURSES, CRITERIA_FIELDS, SKILLS, PLACEMENT_CRITERIA, canonicalCourse, CASE_CRITERIA_SOURCE } from './criteria.js';
 
@@ -80,7 +80,10 @@ function neutralFollowup(promptId) {
   return next[promptId]??null;
 }
 
-export function respond(session,{kind='typed',sampleId,text,atMs,speech}={}) {
+const guidedInterview=session=>session.mode==='practice'&&session.conversationVersion==='listening-v2'&&
+  session.conditions?.responseMode==='recording'&&session.conditions.interviewFlow==='guided-v1';
+
+export function respond(session,{kind='typed',sampleId,text,atMs,speech,remainingMs}={}) {
   if(session.complete) return clone(session);
   const current=session.currentPrompt;
   const p=findPrompt(current?.id);
@@ -125,7 +128,8 @@ export function respond(session,{kind='typed',sampleId,text,atMs,speech}={}) {
     else if(nextId==='interpretation') nextId='listen-viewpoints';
   }
   const hasSpeech=kind==='recorded' && session.conditions?.responseMode==='recording' && validSpeech(speech);
-  if(hasSpeech){
+  const guided=guidedInterview(session);
+  if(hasSpeech&&!guided){
     const follow=spokenFollowup({kind,independentPast,promptId:p.id,question:current.es,speech,listening:current.listening,listeningSupport:current.listeningSupport});
     if(follow){nextId=follow.next;reason=follow.reason;}
   }
@@ -140,9 +144,19 @@ export function respond(session,{kind='typed',sampleId,text,atMs,speech}={}) {
     ...(current.listening?{listening:clone(current.listening),listeningSupport:clone(current.listeningSupport)}:{}),
     observation,startedAtMs:start,endedAtMs:end
   });
-  // Preserve a useful final simple question and cap every path, including mixed inputs.
-  if(next.turns.length>=MAX_TURNS) nextId=null;
-  if(next.turns.length===MAX_TURNS-1&&nextId&&nextId!=='future') nextId='future';
+  if(guided){
+    // The live clock discounts local transcription waits. When no clock is
+    // supplied, use the elapsed recording time as a conservative fallback.
+    const remaining=remainingMs===undefined?safeMs(session.conditions.maxDurationMs)-end:safeMs(remainingMs);
+    const follow=guidedFollowup(next.turns,remaining);
+    nextId=follow.next;
+    reason=follow.reason;
+    next.turns.at(-1).followupReason=reason;
+  }else{
+    // Preserve the seven-turn cap and final question for earlier interviews.
+    if(next.turns.length>=MAX_TURNS) nextId=null;
+    if(next.turns.length===MAX_TURNS-1&&nextId&&nextId!=='future') nextId='future';
+  }
   next.complete=!nextId;
   next.reason=next.complete?'finished':null;
   next.currentPrompt=nextId?promptSnapshot(nextId,reason):null;
@@ -277,7 +291,7 @@ export function assessSession(session) {
   for(const issue of getDecisionIssues(s,decisionCourse))if(!contextFlags.includes(issue))contextFlags.push(issue);
   const coverage=criteriaComparison.map(c=>({label:c.label,status:c.valueLabel}));
   coverage.push({label:'Reading and writing',status:s.conditions.responseMode?'Outside the oral assessment':validScore(review.scores.reading)&&validScore(review.scores.writing)?'Teacher observations recorded':'Teacher review needed'});
-  const spoken=s.conditions.responseMode==='recording' && turns.some(t=>t.speech)?compareSpokenTurns(turns):null;
+  const spoken=s.conditions.responseMode==='recording' && turns.some(t=>t.speech)?compareSpokenTurns(turns,{guided:guidedInterview(s)}):null;
   if(spoken){
     const hold=spokenComparisonHold(s);
     if(hold){spoken.hold=hold;spoken.course=null;}
@@ -308,7 +322,8 @@ function conditionLines(conditions) {
     `Question text marked visible: ${conditions.questionTextVisible?'Yes':'No'}`,
     `Local audio marked as played: ${conditions.localAudioPlayed?'Yes':'No'}`,
     `Captions marked revealed: ${conditions.captionsRevealed?'Yes':'No'}`,
-    ...(conditions.maxDurationMs?[`Conversation limit: ${conditions.maxDurationMs/60000} minutes`]:[]),
+    ...(conditions.maxDurationMs?[`${conditions.interviewFlow==='guided-v1'?'Response':'Conversation'} limit: ${conditions.maxDurationMs/60000} minutes`]:[]),
+    ...(conditions.timing?[`Response clock ${conditions.timing.responseMs} ms · Listening ${conditions.timing.listenedMs??conditions.timing.playbackMs} ms · Transcription credit ${conditions.timing.speechWaitMs} ms`]:[]),
     ...(Number.isFinite(conditions.repeatCount)?[`Question repeats recorded: ${conditions.repeatCount}`]:[])
   ];
 }
@@ -354,7 +369,9 @@ export function exportReport(session) {
       const turn=s.turns[i];
       return [`${i+1}. ${e.focus||'Conversation response'}`,...listeningReportLines(turn),`Question: ${turn.question}`,`Reply: ${e.quote}`,
         ...(typeof turn.transcript==='string'&&turn.transcript.trim()?[`Manual transcript (teacher-entered, not automatic): ${turn.transcript}`]:[]),
-        ...(turn.conditions?conditionLines(turn.conditions):[]),`Observation: ${e.status} (${e.source})`,e.note,''];
+        ...(turn.conditions?conditionLines(turn.conditions):[]),`Observation: ${e.status} (${e.source})`,e.note,
+        ...(turn.timing?[`Listening ${turn.timing.playbackMs} ms · Response time ${turn.timing.responseMs} ms${Number.isFinite(turn.timing.speechMs)?' · Estimated speech '+turn.timing.speechMs+' ms':''}`]:[]),
+        ...(turn.followupReason?['Question planning: '+turn.followupReason]:[]),''];
     }),
     ...(s.unansweredListening?['Listening activity left without a submitted reply',...listeningReportLines(s.unansweredListening),
       `Question: ${s.unansweredListening.listening.question}`,'This activity contributes no assessed answer.','']:[]),

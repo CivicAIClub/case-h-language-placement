@@ -1,5 +1,5 @@
 // Limited, inspectable cues for faculty calibration. They describe phrases, not mastery.
-import {PROMPTS} from './examples.js';
+import {PROMPTS,LISTENING_SEQUENCE} from './examples.js';
 import {listeningActivity, validListeningSnapshot} from './listening.js';
 
 const normalize = text => text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim();
@@ -110,11 +110,94 @@ export function spokenFollowup(turn) {
     'The local follow-up uses the words recognized in this answer. The teacher reviews the recording.'};
 }
 
-export function compareSpokenTurns(turns) {
+// Keep the seven listening-v2 opportunities in order. A probe adds one
+// recorded prompt, then returns to the first core question still unasked.
+const corePurpose={
+  'listen-garden':'Listen for the meeting place and an item to bring.',
+  'past-event':'Ask about a personal event before the learner hears the past-tense story.',
+  'listen-story':'Explore how a change of plan is explained in a story.',
+  opinion:'Invite advice for a friend and a reason for it.',
+  'listen-viewpoints':'Ask the learner to consider both speakers’ priorities.',
+  future:'Close with a plan for next year.'
+};
+const MAX_PROBES=2;
+
+function guidedIssue(turn,previous,words){
+  if(turn.kind!=='recorded')return 'The learner chose to pass.';
+  if(!validSpeech(turn.speech)||turn.speech.status!=='heard')return 'No reliable local transcript was available.';
+  if(!words||normalize(turn.question||'')===words||previous.some(t=>normalize(t.question||'')===words))
+    return 'No independent reply was recognized.';
+  if(previous.some(t=>answerWords(t)===words))return 'This transcript repeats an earlier answer.';
+  if(/^(?:(?:pues|perdon|yo|lo siento|todavia|eh|no) )*(?:no (?:lo )?(?:se|entiendo|recuerdo|comprendo|he aprendido|he estudiado)|no me acuerdo|nunca (?:lo )?he estudiado|i don t know|i don t understand)(?: |$)/.test(words))
+    return 'The transcript suggests the learner chose to pass.';
+  if(words.split(' ').length>=4&&[...passages.values()].some(p=>(' '+p.words+' ').includes(' '+words+' ')))
+    return 'The transcript repeats the passage.';
+  return '';
+}
+
+function probeFor(turn,previous,words,cues){
+  // Only a cue in the learner's reply can invite a probe. Unrecognized
+  // vocabulary alone is never treated as a reason to simplify a question.
+  const priorCue=(ids,key)=>previous.some((t,i)=>ids.includes(t.promptId)&&
+    !guidedIssue(t,previous.slice(0,i),answerWords(t))&&inspectSpokenTurn(t).features.includes(key));
+  const presentBefore=()=>priorCue(['opening','routine-detail'],'present');
+  switch(turn.promptId){
+    case 'opening':
+      if(routine.test(words)&&!/\b(?:con|solo|sola|en|casa|parque|escuela|biblioteca|gimnasio)\b/.test(words))
+        return {next:'routine-detail',reason:'The transcript mentions an after-school topic. Ask who is there and where it happens.'};
+      break;
+    case 'past-event':
+      if(!past.test(words)&&pastContext.test(words))
+        return {next:'past-support',reason:'The reply mentions a setting or time. Ask for one thing the learner did yesterday.'};
+      if(cues.features.includes('past')&&presentBefore()&&!/\b(?:estaban?|eran?|habia|hacian?|mientras|cuando|[a-z]+aban)\b/.test(words))
+        return {next:'past-context',reason:'The transcript includes a routine and a personal event. Ask what the setting was like as that event began.'};
+      break;
+    case 'listen-story':
+      if(cues.details<2&&/\b(?:horno|panaderia|vecina|masa|pan|abuela)\b/.test(words)&&!/\b(?:luz|electricidad|apagon)\b/.test(words))
+        return {next:'story-context',reason:'The reply mentions a story detail. Ask how the oven helps explain “se fue la luz”.'};
+      break;
+    case 'opinion':
+      if(cues.features.includes('subjunctive')){
+        if(presentBefore()&&priorCue(['past-event','past-support','past-context'],'past'))
+          return {next:'hypothesis',reason:'The transcript now includes a routine, a personal event and advice. Invite a hypothetical plan and a reason.'};
+      }else if(adviceContext.test(words)&&/\b(?:debe|puede|necesita|importante|recomiendo|aconsejo|tiene que|hay que|mejor|practicar)\b/.test(words))
+        return {next:'opinion-support',reason:'The reply mentions advice for a friend. Offer “Espero que…” to ask what might change.'};
+      break;
+  }
+  return null;
+}
+
+export function guidedFollowup(turns,remainingMs){
+  const current=turns.at(-1),previous=turns.slice(0,-1);
+  const asked=new Set(turns.map(t=>t.promptId));
+  const pending=LISTENING_SEQUENCE.filter(id=>!asked.has(id));
+  if(!pending.length||turns.length>=LISTENING_SEQUENCE.length+MAX_PROBES)
+    return {next:null,reason:'The planned interview is complete.'};
+  const next=pending[0];
+  const advance=why=>({next,reason:[why,corePurpose[next]].filter(Boolean).join(' ')});
+  const words=answerWords(current),cues=inspectSpokenTurn(current);
+  const issue=guidedIssue(current,previous,words)||cues.excluded;
+  if(issue)return advance(issue);
+  const probe=probeFor(current,previous,words,cues);
+  if(!probe||asked.has(probe.next))return advance();
+  if(turns.length+pending.length>=LISTENING_SEQUENCE.length+MAX_PROBES)
+    return advance('Two follow-ups have already been asked.');
+  // The response clock already discounts bounded prompt playback and local
+  // recognition. Reserve 23 seconds per reply and ten seconds of slack.
+  if(!Number.isFinite(remainingMs)||remainingMs<(pending.length+1)*23000+10000)
+    return advance('Keep the remaining time for the core questions.');
+  return probe;
+}
+
+export function compareSpokenTurns(turns,{guided=false}={}) {
   const evidence=[],excluded=[],seen=new Set();
   for(const [i,t] of turns.entries()){
     const words=answerWords(t);
     if(!words)continue;
+    if(guided){
+      const issue=guidedIssue(t,turns.slice(0,i),words);
+      if(issue){excluded.push({turn:i+1,reason:issue});continue;}
+    }
     if(seen.has(words)){
       excluded.push({turn:i+1,reason:'This transcript repeats an earlier answer.'});
       continue;
