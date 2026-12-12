@@ -1,0 +1,190 @@
+/*
+  Pomfret look: the shared tokens and base styles for every Case H page
+  (student test, faculty studio at /studio, practice review, offline packet).
+
+  Rules that keep the look consistent:
+  - Every color is written here once, as a variable. Other stylesheets use var(--pf-...).
+  - Corners are square (0 to 2 px). No drop shadows, no gradients.
+  - Serif (Playfair Display) only for page titles, big numbers and the guide's name,
+    never under 20 px. Poppins for everything else.
+  - Fonts are bundled in assets/fonts/ (SIL Open Font License). Nothing loads from outside.
+
+  Contrast pairs. scripts/check-contrast.mjs reads the lines below and checks that every
+  "text" color is at least 4.5:1 on every "on" color in the same group.
+  contrast: text --pf-ink --pf-heading --pf-muted --pf-crimson --pf-crimson-dark --pf-ok --pf-warn
+  contrast: on   --pf-white --pf-paper --pf-tint --pf-paper-deep
+  contrast: text --pf-on-dark
+  contrast: on   --pf-black --pf-crimson --pf-crimson-dark --pf-ink
+  contrast: text --pf-on-dark-muted
+  contrast: on   --pf-black --pf-ink
+  Form field outlines are held to the same 4.5:1 on white, stricter than the 3:1 rule for controls.
+  contrast: text --pf-field-border
+  contrast: on   --pf-white
+*/
+
+@font-face{font-family:'Poppins';font-style:normal;font-weight:400;font-display:swap;src:url('assets/fonts/poppins-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:500;font-display:swap;src:url('assets/fonts/poppins-latin-500-normal.woff2') format('woff2')}
+@font-face{font-family:'Poppins';font-style:normal;font-weight:600;font-display:swap;src:url('assets/fonts/poppins-latin-600-normal.woff2') format('woff2')}
+@font-face{font-family:'Playfair Display';font-style:normal;font-weight:400;font-display:swap;src:url('assets/fonts/playfair-display-latin-400-normal.woff2') format('woff2')}
+@font-face{font-family:'Playfair Display';font-style:normal;font-weight:700;font-display:swap;src:url('assets/fonts/playfair-display-latin-700-normal.woff2') format('woff2')}
+
+:root{
+  /* The school's colors: crimson and black, on warm paper. */
+  --pf-crimson:#AA182C;
+  --pf-crimson-dark:#881323;   /* hover and pressed */
+  --pf-paper:#F3F2EE;          /* page */
+  --pf-paper-deep:#E9E7E0;     /* pressed rows, code-like wells on paper */
+  --pf-white:#FFFFFF;          /* work surfaces */
+  --pf-ink:#373737;            /* body text */
+  --pf-heading:#000000;        /* headings */
+  --pf-black:#000000;          /* studio side navigation */
+  --pf-muted:#5C5C5C;          /* secondary text */
+  --pf-tint:#F7EBEC;           /* selected row, current item */
+
+  /* Lines. Hairlines are decoration, so they are not text pairs. */
+  --pf-line:#E5E5E5;           /* hairline on white */
+  --pf-line-paper:#DDD9D0;     /* hairline on paper */
+  --pf-line-dark:#3B3B3B;      /* hairline on black */
+  --pf-field-border:#767676;   /* form field outline, 4.5:1 on white */
+
+  /* Status. Always paired with a word and a square marker, never color alone. */
+  --pf-ok:#2D6A3E;
+  --pf-warn:#8A5A00;
+  --pf-fail:var(--pf-crimson);
+
+  /* Text on dark surfaces (side navigation, crimson buttons). */
+  --pf-on-dark:#FFFFFF;
+  --pf-on-dark-muted:#BDBDBD;
+
+  /* Overlays. */
+  --pf-backdrop:rgb(55 55 55 / 40%);
+  --pf-selection:#F2D3D7;
+
+  /* Type. */
+  --pf-serif:'Playfair Display','Bodoni 72',Didot,Georgia,serif;
+  --pf-sans:'Poppins','Avenir Next','Segoe UI',Helvetica,Arial,sans-serif;
+  --pf-label-size:11px;
+  --pf-label-spacing:.16em;
+
+  /* Shape and rhythm. */
+  --pf-radius:0;
+  --pf-radius-max:2px;
+  --pf-band:6px;
+  --pf-gutter:clamp(18px,4vw,48px);
+  --pf-focus-width:2px;
+
+  font-family:var(--pf-sans);
+  color:var(--pf-ink);
+  background:var(--pf-paper);
+  font-synthesis:none;
+  color-scheme:light;
+  -webkit-text-size-adjust:100%;
+}
+
+/* Base */
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--pf-sans);font-size:15px;line-height:1.6;color:var(--pf-ink);background:var(--pf-paper);font-variant-numeric:lining-nums}
+h1,h2,h3,h4,p{margin:0}
+h1,h2,h3,h4{color:var(--pf-heading)}
+h1,h2{font-family:var(--pf-serif);font-weight:400;letter-spacing:-.01em;text-wrap:balance}
+h1{font-size:40px;line-height:1.12}
+h2{font-size:26px;line-height:1.2}
+h3{font-size:15px;line-height:1.4;font-weight:600}
+h4{font-size:15px;line-height:1.4;font-weight:500}
+p{max-width:72ch}
+a{color:var(--pf-crimson);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:var(--pf-crimson-dark)}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:not-allowed;opacity:.5}
+::selection{background:var(--pf-selection);color:var(--pf-heading)}
+input,textarea{caret-color:var(--pf-crimson)}
+
+/* Focus: a square crimson ring on light surfaces, white on dark ones. */
+:focus-visible{outline:var(--pf-focus-width) solid var(--pf-crimson);outline-offset:3px}
+.pf-on-dark :focus-visible{outline-color:var(--pf-on-dark)}
+
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+
+/* Small uppercase labels: section labels, step names, button labels, table headers. */
+.pf-label,th{font-family:var(--pf-sans);font-size:var(--pf-label-size);line-height:1.5;font-weight:600;letter-spacing:var(--pf-label-spacing);text-transform:uppercase}
+.pf-label{display:block;color:var(--pf-ink)}
+.pf-label--ruled{padding-bottom:10px;border-bottom:1px solid var(--pf-line);margin-bottom:16px}
+
+/* Serif display: page titles, big numbers, the guide's name. Never under 20 px. */
+.pf-title{font-family:var(--pf-serif);font-weight:400;font-size:40px;line-height:1.12;color:var(--pf-heading)}
+.pf-number{font-family:var(--pf-serif);font-weight:400;font-size:40px;line-height:1;color:var(--pf-heading);font-variant-numeric:lining-nums tabular-nums}
+.pf-name{font-family:var(--pf-serif);font-weight:400;font-size:24px;line-height:1.15;color:var(--pf-heading)}
+
+/* Rules */
+.pf-rule,hr{border:0;border-top:1px solid var(--pf-line);margin:24px 0}
+.pf-rule--paper{border-top-color:var(--pf-line-paper)}
+.pf-rule--ink{border-top-color:var(--pf-ink)}
+
+/* Sheet: one white surface per screen, hairline border, split by rules. */
+.pf-sheet{background:var(--pf-white);border:1px solid var(--pf-line-paper);border-radius:var(--pf-radius)}
+.pf-sheet>*+*{border-top:1px solid var(--pf-line)}
+
+/* Buttons. One crimson main button per screen; secondary is a 1 px ink outline. */
+.pf-button{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:44px;padding:11px 22px;border:1px solid transparent;border-radius:var(--pf-radius);font-family:var(--pf-sans);font-size:12px;line-height:1.4;font-weight:600;letter-spacing:.14em;text-transform:uppercase;text-decoration:none;white-space:normal;text-align:center;transition:background-color .15s,color .15s,border-color .15s}
+.pf-button--primary{background:var(--pf-crimson);border-color:var(--pf-crimson);color:var(--pf-on-dark)}
+.pf-button--primary:hover:not(:disabled),.pf-button--primary:active:not(:disabled){background:var(--pf-crimson-dark);border-color:var(--pf-crimson-dark);color:var(--pf-on-dark)}
+.pf-button--secondary{background:transparent;border-color:var(--pf-ink);color:var(--pf-ink)}
+.pf-button--secondary:hover:not(:disabled){background:var(--pf-ink);color:var(--pf-on-dark)}
+.pf-button--text{min-height:44px;padding:8px 0;border:0;background:transparent;color:var(--pf-crimson);letter-spacing:.12em}
+.pf-button--text:hover:not(:disabled){color:var(--pf-crimson-dark);text-decoration:underline;text-underline-offset:5px}
+
+/* Form fields */
+.pf-field-label{display:block;font-size:var(--pf-label-size);line-height:1.5;font-weight:600;letter-spacing:var(--pf-label-spacing);text-transform:uppercase;color:var(--pf-ink);margin-bottom:6px}
+.pf-input,.pf-select,.pf-textarea{display:block;width:100%;min-height:44px;padding:10px 12px;border:1px solid var(--pf-field-border);border-radius:var(--pf-radius);background:var(--pf-white);color:var(--pf-ink);font-size:15px;line-height:1.45}
+.pf-textarea{resize:vertical}
+.pf-input::placeholder,.pf-textarea::placeholder{color:var(--pf-muted);opacity:1}
+.pf-input:hover,.pf-select:hover,.pf-textarea:hover{border-color:var(--pf-ink)}
+.pf-help{font-size:13px;color:var(--pf-muted)}
+
+/* Status: plain text with a small square marker. The word carries the meaning. */
+.pf-status{display:inline-flex;align-items:center;gap:8px;font-size:13px;line-height:1.4;font-weight:500;color:var(--pf-ink)}
+.pf-status::before{content:'';width:8px;height:8px;flex:none;background:var(--pf-muted)}
+.pf-status--ok{color:var(--pf-ok)}
+.pf-status--ok::before{background:var(--pf-ok)}
+.pf-status--warn{color:var(--pf-warn)}
+.pf-status--warn::before{background:var(--pf-warn)}
+.pf-status--fail{color:var(--pf-heading);font-weight:600}
+.pf-status--fail::before{background:var(--pf-fail)}
+.pf-status--info::before{background:var(--pf-ink)}
+.pf-status--open::before{background:transparent;border:1px solid var(--pf-ink)}
+
+/* Page header: thin crimson band, then the school's name in the serif with a short
+   crimson bar under it, and the department beside it. Text only, no logo artwork. */
+.pf-band{height:var(--pf-band);background:var(--pf-crimson)}
+.pf-header{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:76px;padding:12px var(--pf-gutter);background:var(--pf-paper);border-bottom:1px solid var(--pf-line-paper)}
+.pf-wordmark{display:flex;align-items:center;gap:18px;color:var(--pf-heading);text-decoration:none;min-width:0}
+.pf-wordmark:hover{color:var(--pf-heading)}
+.pf-wordmark-name{position:relative;font-family:var(--pf-serif);font-size:24px;line-height:1;font-weight:700;letter-spacing:.14em;text-transform:uppercase;padding-bottom:9px}
+.pf-wordmark-name::after{content:'';position:absolute;left:0;bottom:0;width:28px;height:3px;background:var(--pf-crimson)}
+.pf-wordmark-unit{padding-left:18px;border-left:1px solid var(--pf-line-paper);font-size:var(--pf-label-size);line-height:1.5;font-weight:600;letter-spacing:var(--pf-label-spacing);text-transform:uppercase;color:var(--pf-ink)}
+.pf-header-aside{font-size:var(--pf-label-size);line-height:1.5;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--pf-muted);text-align:right}
+
+/* Page footer */
+.pf-footer{padding:22px var(--pf-gutter) 28px;border-top:1px solid var(--pf-line-paper);font-size:var(--pf-label-size);line-height:1.6;font-weight:500;letter-spacing:.12em;text-transform:uppercase;color:var(--pf-muted)}
+
+@media (max-width:680px){
+  h1,.pf-title{font-size:32px}
+  h2{font-size:23px}
+  .pf-header{min-height:64px;flex-wrap:wrap;row-gap:6px}
+  .pf-wordmark{gap:12px}
+  .pf-wordmark-name{font-size:20px;letter-spacing:.12em}
+  .pf-wordmark-unit{padding-left:12px;font-size:10px;letter-spacing:.12em}
+  .pf-header-aside{display:none}
+}
+
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
+}
+
+@media print{
+  :root,body{background:var(--pf-white)}
+  .pf-band{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}

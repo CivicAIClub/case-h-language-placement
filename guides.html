@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="The three conversation guides for the Spanish placement conversation, in every state.">
+  <title>The guides | World Languages · Spanish Placement</title>
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/pomfret.css">
+  <link rel="stylesheet" href="/guides.css">
+  <script type="module" src="/src/guides/showcase.js"></script>
+</head>
+<body class="guides-page">
+  <div class="pf-band"></div>
+  <header class="pf-header">
+    <a class="pf-wordmark" href="/"><span class="pf-wordmark-name">Pomfret</span><span class="pf-wordmark-unit">World Languages · Spanish Placement</span></a>
+    <span class="pf-header-aside">Guide sheet</span>
+  </header>
+  <main id="main" class="guides-main">
+    <section class="guides-intro">
+      <span class="pf-label">Conversation guides</span>
+      <h1 class="pf-title">Sol, Luna and Río</h1>
+      <p>The student picks one guide for the conversation. Each guide talks, listens and reacts. Play a question below to watch the lip sync, or look through every state further down.</p>
+    </section>
+
+    <section class="guides-player pf-sheet" aria-labelledby="player-title">
+      <div class="guides-player-stage">
+        <div class="guides-player-guide" id="player-guide"></div>
+        <p class="guides-caption" id="player-caption" lang="es"></p>
+      </div>
+      <div class="guides-player-controls">
+        <h2 class="pf-label" id="player-title">Watch the lip sync</h2>
+        <fieldset class="guides-choice">
+          <legend class="pf-field-label">Guide</legend>
+          <div class="guides-choice-options" id="player-guides"></div>
+        </fieldset>
+        <label class="pf-field-label" for="player-clip">Line</label>
+        <select class="pf-select" id="player-clip"></select>
+        <div class="guides-player-buttons">
+          <button class="pf-button pf-button--primary" id="player-play" type="button">Play question</button>
+          <button class="pf-button pf-button--secondary" id="player-stop" type="button">Stop</button>
+        </div>
+        <button class="pf-button pf-button--text" id="player-passage" type="button">Play a two-voice passage</button>
+        <p class="pf-help" id="player-voice"></p>
+        <audio id="player-audio" preload="auto"></audio>
+      </div>
+    </section>
+
+    <section class="guides-sheet" aria-labelledby="sheet-title">
+      <h2 class="pf-label pf-label--ruled" id="sheet-title">Every guide in every state</h2>
+      <div id="sheet"></div>
+    </section>
+
+    <section class="guides-mouths" aria-labelledby="mouths-title">
+      <h2 class="pf-label pf-label--ruled" id="mouths-title">Mouth shapes</h2>
+      <p class="pf-help">Each sound in the Spanish text maps to one of these drawings. The mouth melts from one to the next and opens as far as the recording is loud.</p>
+      <div id="mouths"></div>
+    </section>
+
+    <section class="guides-still" aria-labelledby="still-title">
+      <h2 class="pf-label pf-label--ruled" id="still-title">Reduced motion</h2>
+      <p class="pf-help">When a device asks for reduced motion, each guide is a still portrait. Only the mouth opens and closes while it speaks.</p>
+      <div class="guides-still-row" id="still"></div>
+    </section>
+  </main>
+  <footer class="pf-footer">Built by the Civic AI Club</footer>
+</body>
+</html>

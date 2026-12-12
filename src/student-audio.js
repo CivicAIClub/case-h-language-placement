@@ -7,6 +7,36 @@ export function solAudioUrl(id) {
   return '/assets/sol-' + id + '-v1.mp3';
 }
 
+// One audio element, reused for every clip of one kind (the guide's lines, or the passages).
+// Safari lets an element play sound by itself only after it has played once from a tap, so
+// unlock() runs inside the Start conversation tap. Then the guide can ask each question out
+// loud without another tap. The unlock plays muted and is paused straight away.
+export function createGuideAudio(make = () => new Audio()) {
+  let element = null, unlocking = null;
+  const get = () => element ??= make();
+  return {
+    get element() { return get(); },
+    createAudio: url => {
+      const audio = get();
+      unlocking = null;
+      audio.muted = false;
+      audio.src = url;
+      return audio;
+    },
+    unlock(url) {
+      const audio = get();
+      if (!audio.paused || !url) return;
+      const token = unlocking = {};
+      try {
+        audio.muted = true;
+        audio.src = url;
+        Promise.resolve(audio.play()).then(() => { if (unlocking === token) audio.pause(); }, () => {})
+          .finally(() => { if (unlocking === token) { audio.muted = false; unlocking = null; } });
+      } catch { audio.muted = false; unlocking = null; }
+    }
+  };
+}
+
 // The graph ends at the analyser. A student's microphone is never connected to a speaker.
 export function createMicMeter(browser = globalThis) {
   let context, stream, fill, feedback, frame = null;
