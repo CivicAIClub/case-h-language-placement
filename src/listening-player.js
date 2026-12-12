@@ -26,7 +26,8 @@ export function createListeningPlayer(createAudio=url=>new Audio(url)) {
     };
     audio.onended=()=>finish(play.started?'complete':'error');
     audio.onerror=()=>finish('error');
-    try{Promise.resolve(audio.play()).catch(()=>finish('error'));}catch{finish('error');}
+    // A browser that keeps sound off until the student taps reports 'blocked', not a broken clip.
+    try{Promise.resolve(audio.play()).catch(error=>finish(error?.name==='NotAllowedError'?'blocked':'error'));}catch{finish('error');}
   }
   return {play,stop,get active(){return current!==null;}};
 }

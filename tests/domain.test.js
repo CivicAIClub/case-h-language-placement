@@ -56,7 +56,9 @@ test('unknown and not learned remain neutral and all-unknown has no course', () 
     while(!s.complete) s=respond(s,{kind});
     const analysis=assessSession(s);
     assert.equal(analysis.suggestedCourse,null);
-    assert.ok(s.turns.length>=5 && s.turns.length<=7);
+    // Two unfamiliar answers in a row end the conversation kindly (the early finish).
+    assert.equal(s.turns.length,2);
+    assert.deepEqual(s.earlyFinish?.questions,[1,2]);
     assert.ok(s.turns.every(t=>t.observation.status==='unassessed'));
     assert.doesNotMatch(JSON.stringify(analysis),/cheat|integrity|dishonest/i);
   }
@@ -178,7 +180,7 @@ test('blank typed response is rejected instead of silently advancing', () => {
 test('time boundaries are nonnegative and monotonic', () => {
   let s=newSession({mode:'demo'});
   s=respond(s,{kind:'unknown',atMs:-5});
-  s=respond(s,{kind:'unknown',atMs:500});
+  s=respond(s,{kind:'typed',text:'Me gusta el fútbol.',atMs:500});
   s=respond(s,{kind:'unknown',atMs:100});
   assert.equal(s.turns[0].startedAtMs,0);
   assert.equal(s.turns[0].endedAtMs,0);

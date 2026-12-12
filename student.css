@@ -1,243 +1,378 @@
-/* Student placement is a single, quiet task. All assets are served from the same computer. */
-html.student-placement {scroll-behavior:auto}
-.student-site {
-  --paper:#faf9f6; --ink:#24232d; --mute:#5e5a67; --berry:#682447; --berry-dark:#511936;
-  --line:#dedbe0; --lilac:#e3def3; --focus:#204d8a; --display:Georgia,"Times New Roman",serif;
-  --press-ease:cubic-bezier(.23,1,.32,1);
-  min-height:100vh; background:var(--paper); color:var(--ink);
-  font:16px/1.5 "Avenir Next",Avenir,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+/*
+  Student placement test at the main address. Built on pomfret.css: every color comes from its
+  --pf- variables, corners are square (the record dot and the guide artwork are the only round
+  things), and there are no shadows or gradients. guides.css draws the guides themselves.
+
+  Screens: welcome (pick a guide), device check, the conversation as a video call, finish.
+  Everything fits at 320 px wide, and every tap target is at least 44 px tall.
+*/
+html.student-placement{scroll-behavior:auto}
+.student-site{
+  --student-width:1120px;
+  --student-label:11px;
+  min-height:100vh;display:flex;flex-direction:column;background:var(--pf-paper);color:var(--pf-ink);font-size:16px;line-height:1.6
 }
-.student-site *, .student-site *::before, .student-site *::after {box-sizing:border-box}
-.student-site [hidden] {display:none!important}
-.student-site button, .student-site input {font:inherit}
-.student-site button {cursor:pointer}
-.student-site button:disabled,.student-site button[aria-disabled="true"] {cursor:not-allowed}
-.student-site :focus-visible {outline:3px solid var(--focus);outline-offset:4px}
-.student-site h1,.student-site h2,.student-site h3,.student-site p,.student-site ol,.student-site dl,.student-site dd {margin:0}
-.student-site h1,.student-site h2 {font-family:var(--display);color:var(--ink);font-weight:400;line-height:1.08;letter-spacing:-.043em}
-.student-site h3 {font:650 1.06rem/1.35 inherit;font-family:inherit;font-size:1.06rem;font-weight:650;line-height:1.35;color:var(--ink)}
-.student-site .icon {height:1.15em;width:1.15em;flex-shrink:0}
-.school-header {background:var(--paper);border-bottom:1px solid var(--line)}
-.school-header-inner,.student-site main {width:calc(100% - 96px);max-width:1120px;margin-inline:auto}
-.school-header-inner {min-height:80px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.school-id {display:flex;align-items:center;gap:20px}
-.school-wordmark {font:normal 37px/.95 var(--display);letter-spacing:-.066em;color:var(--berry)}
-.school-unit {font-size:.88rem;border-left:1px solid #c9bdc6;padding-left:18px;font-weight:550;color:#48414c}
-.student-site main {padding:0 0 65px;outline:none}
-.help-trigger,.stu-link,.student-close {background:none;border:0;color:var(--berry);font-weight:650}
-.student-site .help-trigger {display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:10px 0 10px 10px;font-size:.89rem}
-.help-trigger>span {display:grid;place-items:center;border:1.5px solid currentColor;border-radius:50%;width:20px;height:20px;font-size:14px;line-height:1}
-.student-site .placement-progress {display:block;padding:27px 0 26px;margin:0;border:0;font:inherit}
-.placement-progress ol {padding:0;display:flex;align-items:center;list-style:none;gap:0}
-.placement-progress li {display:flex;align-items:center;gap:7px;font-size:.8rem;line-height:1.2;font-weight:550;color:var(--mute);white-space:nowrap}
-.placement-progress li+li:before {content:"";margin:0 10px 0 4px;width:clamp(16px,3vw,46px);height:1px;background:var(--line)}
-.step-mark {display:grid;place-items:center;width:21px;height:21px;border:1px solid #b8b2be;border-radius:50%;font:600 .69rem/1 system-ui;color:var(--mute)}
-.current .step-mark {border-color:var(--berry);background:var(--berry);color:white}
-.placement-progress .current {color:var(--berry);font-weight:700}
-.done .step-mark {border-color:#c9bbcd;background:#ede8ef;color:var(--berry)}
-.welcome-pair {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.92fr);min-height:402px;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:20px}
-.welcome-copy {display:flex;align-items:flex-start;justify-content:center;flex-direction:column;padding:48px clamp(28px,4.1vw,62px)}
-.welcome-copy h1 {font-size:clamp(3.8rem,5.8vw,5.65rem);line-height:.98;max-width:9ch}
-.student-lead {font-size:clamp(1.02rem,1.5vw,1.17rem);color:#514d58;line-height:1.56;max-width:57ch}
-.welcome-copy .student-lead {max-width:34ch;margin-top:21px}
-.welcome-copy .sample-link {display:inline-flex;align-items:center;min-height:44px;margin-top:4px;color:var(--berry);font-size:.89rem;text-underline-offset:3px}
-.welcome-facts {display:flex;flex-wrap:wrap;gap:8px 17px;margin:22px 0 24px;color:#55505e;font-size:.84rem;font-weight:550}
-.welcome-facts span {display:inline-flex;align-items:center;gap:7px}
-.welcome-facts .icon {width:17px;height:17px;color:var(--berry)}
-.stu-primary,.stu-secondary,.stu-audio,.hear-sol {display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:46px;border:1px solid transparent;border-radius:8px;padding:10px 19px;text-decoration:none;line-height:1.25}
-.student-site .stu-primary,.student-site .stu-secondary,.student-site .stu-audio,.student-site .hear-sol {font-weight:650}
-.stu-primary {background:var(--berry);color:white}
-.stu-primary:active:enabled:not([aria-disabled="true"]) {background:var(--berry-dark)}
-.student-site .stu-primary:disabled,.student-site .stu-primary[aria-disabled="true"],.student-site .stu-audio:disabled {background:#e5e1e7;color:#5c5561;border-color:transparent;opacity:1}
-.stu-secondary {background:white;border-color:#c8bdc8;color:var(--berry)}
-.stu-secondary:active:enabled,.stu-audio:active:enabled {background:#f6f1f6}
-.student-site .stu-link {display:inline-flex;gap:7px;align-items:center;min-height:44px;padding:8px 2px;line-height:1.35;font-size:.91rem}
-.stu-link:disabled {color:var(--mute);opacity:.7}
-.sol-poster,.sol-on-call {position:relative;isolation:isolate;overflow:hidden;background:#d8d3ec}
-.sol-poster {display:grid;place-items:center;min-height:338px}
-.poster-waves,.sol-on-call:before {position:absolute;inset:0;pointer-events:none;z-index:-1}
-.poster-waves:before,.poster-waves:after,.sol-on-call:before {content:"";background:repeating-radial-gradient(ellipse at 105% 5%,transparent 0px 37px,rgba(97,77,143,.15) 38px 39px,transparent 40px 50px)}
-.poster-waves:before {position:absolute;inset:0 0 52% 42%;mask-image:linear-gradient(225deg,#000 55%,transparent 92%)}
-.poster-waves:after {position:absolute;inset:55% 66% 0 0;transform:rotate(180deg)}
-.poster-greeting {position:absolute;left:14%;top:14%;transform:rotate(-9deg);font:italic clamp(1.7rem,3vw,2.55rem)/1 var(--display);color:#4e3d6f;letter-spacing:-.04em}
-.sol-portrait {position:relative;isolation:isolate;display:inline-grid;place-items:center;width:clamp(145px,17vw,207px);aspect-ratio:1;transform:rotate(-9deg)}
-.sol-poster>.sol-portrait {transform:translate(8%,-9%) rotate(-9deg)}
-.sol-rays {position:absolute;inset:0;background:#ec8e3d;clip-path:polygon(50% 0%,55% 13%,65% 2%,66% 17%,79% 9%,77% 24%,90% 20%,85% 33%,99% 35%,90% 45%,100% 51%,88% 56%,98% 66%,83% 67%,90% 79%,76% 77%,80% 91%,68% 85%,66% 99%,56% 89%,50% 100%,44% 89%,35% 98%,33% 84%,21% 91%,23% 77%,9% 80%,16% 67%,1% 65%,11% 55%,0 49%,12% 44%,2% 34%,17% 33%,10% 20%,24% 23%,20% 9%,33% 16%,35% 2%,45% 12%);transform:rotate(7deg)}
-.sol-face {position:relative;width:73%;height:73%;display:block;background:#ffc666;border-radius:49% 51% 48% 52%;box-shadow:inset -5px -5px #f5b65b}
-.sol-face i {position:absolute;top:37%;left:36%;width:6%;height:14%;border-radius:50%;background:#493347}
-.sol-face i:nth-child(2) {left:60%}
-.sol-face b {position:absolute;top:52%;left:38%;width:26%;height:13%;border-bottom:3px solid #543342;border-radius:0 0 55% 55%;transform:rotate(-4deg)}
-.sol-signature {position:absolute;inset:auto 0 0;min-height:69px;padding:12px clamp(16px,3vw,34px);display:flex;align-items:center;justify-content:space-between;gap:12px;background:#e8e4f3;border-top:1px solid #c7c1db}
-.sol-signature strong,.sol-signature span {display:block}
-.sol-signature strong {font:1.5rem/1.1 var(--display);letter-spacing:-.025em;color:#392d48}
-.sol-signature>div>span {font-size:.8rem;color:#514760;margin-top:2px}
-.student-site .hear-sol {min-height:44px;min-inline-size:8.2rem;padding:7px 13px;color:#41354e;background:transparent;border:1px solid #aea4bd;font-size:.84rem}
-.student-site .sound-bars {height:20px;display:inline-flex;align-items:center;justify-content:center;gap:2px}
-.sound-bars i {background:currentColor;width:2px;height:6px;border-radius:2px}
-.sound-bars i:nth-child(2),.sound-bars i:nth-child(4) {height:12px}
-.sound-bars i:nth-child(3) {height:19px}
-.student-before {display:grid;grid-template-columns:.75fr 1.25fr;gap:32px;padding:36px 4px 0}
-.student-before h2 {font-size:clamp(1.7rem,2.7vw,2.1rem);line-height:1.15}
-.student-before details {border:0;border-bottom:1px solid var(--line);border-radius:0;padding:0;background:transparent}
-.student-before details:first-child {border-top:1px solid var(--line)}
-.student-before summary {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0;cursor:pointer;font-weight:600;list-style:none}
-.student-before summary::-webkit-details-marker {display:none}
-.student-before summary:after {content:"+";font-size:1.2rem;color:var(--berry)}
-.student-before details[open] summary:after {content:"−"}
-.student-before details p {padding:0 18px 15px 0;color:var(--mute);font-size:.93rem}
-.student-step,.student-interview {max-width:970px;margin-inline:auto}
-.student-step>h1,.student-interview h1,.student-result h1 {font-size:clamp(2.5rem,4.5vw,3.75rem)}
-.student-step>.student-lead,.student-result>.student-lead {margin-top:12px}
-.device-grid {display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);border:1px solid var(--line);border-radius:16px;overflow:hidden;background:white;margin:25px 0}
-.device-picture {min-height:255px;position:relative;background:#373442;color:white;isolation:isolate}
-.device-picture video {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
-.camera-placeholder {position:absolute;inset:0;display:flex;flex-direction:column;gap:5px;justify-content:center;align-items:center;text-align:center}
-.camera-placeholder>.icon {width:32px;height:32px;margin-bottom:7px;color:#cfc5e3}
-.camera-placeholder>span {font-size:.86rem;color:#e2dce8}
-.camera-caption {position:absolute;bottom:14px;left:14px;border-radius:20px;background:#2b2732;color:white;padding:5px 10px;font-size:.73rem;display:flex;gap:6px;align-items:center}
-.camera-caption i,.live-dot {display:inline-block;width:7px;height:7px;background:#aba5b6;border-radius:50%}
-.camera-caption .ready {background:#a8d7ae}
-.device-controls {padding:26px 30px}
-.device-controls h2,.student-dialog h2 {font-size:2rem}
-.device-controls p,.record-permission p,.student-result>p:not(.student-lead),.student-dialog p {color:var(--mute);font-size:.94rem}
-.device-controls p {margin:7px 0 14px}
-.device-speaker {margin-top:17px;padding-top:15px;border-top:1px solid var(--line)}
-.device-speaker h3 {font-size:.94rem}
-.device-speaker .stu-link {padding:4px 0}
-.level-check {display:flex;align-items:center;gap:10px;min-height:24px;margin-top:11px;font-size:.83rem;color:var(--mute)}
-#student-mic-meter {height:7px;border-radius:8px;overflow:hidden;width:64px;flex-shrink:0;background:#e4e0e6}
-#student-mic-meter i {display:block;background:#557968;width:100%;height:100%;transform-origin:left;transform:scaleX(0)}
-.record-permission label {display:flex;align-items:flex-start;gap:10px;font-weight:600;line-height:1.4}
-.record-permission input {appearance:auto;width:19px;height:19px;flex-shrink:0;margin:2px 0 0;accent-color:var(--berry)}
-.record-permission p {margin:5px 0 0 29px;max-width:64ch;font-size:.83rem}
-.step-actions {display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px;margin-top:22px}
-.interview-heading {display:flex;align-items:center;justify-content:space-between;gap:15px;margin:4px 0 23px}
-.interview-time {display:flex;align-items:center;gap:8px;font-size:.85rem;color:#514754;font-variant-numeric:tabular-nums;white-space:nowrap}
-.live-dot {background:#a83449;width:8px;height:8px}
-.student-stage {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(160px,.8fr);border:1px solid var(--line);overflow:hidden;border-radius:16px;background:white}
-.question-area {padding:clamp(22px,3.6vw,40px)}
-.question-turn {color:var(--berry);font-size:.89rem;font-weight:650;margin-bottom:12px}
-.question-area h2 {font-size:clamp(1.9rem,3vw,2.6rem)}
-.question-area>p {margin:9px 0 18px;color:var(--mute);font-size:.93rem}
-.student-play-actions {display:flex;flex-wrap:wrap;gap:8px 13px;align-items:center}
-.stu-audio {color:var(--berry);border-color:#cdc2cd;background:#fff;min-height:44px;inline-size:min(10.75rem,100%);padding:8px 14px}
-.stu-audio[data-action="play-listening"] {inline-size:min(15.5rem,100%)}
-.student-site :is(#student-play,#send-reply)>span:first-child {display:inline-flex}
-.student-caption {border-left:2px solid #b8a8c4;background:#f7f4f8;margin-top:12px;padding:9px 15px;max-width:57ch}
-.student-caption p {line-height:1.5;margin:3px 0}
-.student-site .hearing-issue {display:block;margin-top:9px;font-size:.8rem}
-.sol-on-call {display:grid;min-height:205px;place-items:center}
-.sol-on-call:before {inset:0 0 0 10%;opacity:.6}
-.sol-on-call .sol-portrait {width:100px;margin:10px 25px 22px 0}
-.sol-on-call .sol-face b {border-width:2px}
-.sol-tag {display:flex;align-items:center;gap:6px;position:absolute;bottom:13px;left:14px;color:#514161;font-size:.88rem}
-.sol-tag .sound-bars {transform:scale(.7)}
-.sol-on-call video {position:absolute;right:10px;bottom:10px;border-radius:6px;width:58px;aspect-ratio:4/3;object-fit:cover;transform:scaleX(-1);background:#393344}
-.sol-speaking .sol-face b,.sol-poster:has([aria-pressed="true"]) .sol-face b {background:#654149;border:0;height:10%;width:14%;left:44%;top:55%;border-radius:50%}
-@keyframes sol-talk {to{transform:scaleY(.45)}}
-.student-answer {margin-top:17px;background:#f0edf4;border:1px solid #ded9e5;border-radius:12px;padding:23px 26px;display:flex;align-items:center;justify-content:space-between;gap:20px}
-.student-answer h3 {font-size:1.12rem}
-.student-answer p,.skip-answer,.interview-foot {color:var(--mute);font-size:.89rem}
-.student-answer p {margin-top:3px}
-.student-answer .stu-primary {flex-shrink:0;inline-size:min(15.25rem,100%)}
-.skip-answer,.interview-foot {display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:12px 2px}
-.interview-foot {border-top:1px solid var(--line);justify-content:space-between;font-size:.8rem}
-.student-site .interview-foot .stu-link {font-size:.82rem}
-.student-result {max-width:720px;background:white;border:1px solid var(--line);border-radius:17px;margin:15px auto 0;padding:clamp(25px,5vw,54px)}
-.result-icon {width:52px;height:52px;border-radius:50%;background:#e5efe8;color:#365f47;display:grid;place-items:center;margin-bottom:22px}
-.result-icon.pending {background:#f4e9dc;color:#785132}
-.result-icon .icon {width:26px;height:26px}
-.receipt-line {display:flex;gap:clamp(25px,5vw,75px);margin:24px 0!important;padding:14px 0;border-block:1px solid var(--line)}
-.receipt-line dt {font-size:.81rem;color:var(--mute)}
-.receipt-line dd {font-size:1.1rem;font-weight:650;letter-spacing:.03em}
-.student-result>.stu-primary,.student-result>.stu-secondary {margin-top:20px}
-.student-site .stu-warning {background:#fff3dd;border-left:3px solid #976119;color:#613d15;padding:10px 13px;margin:12px 0;font-size:.89rem}
-.student-dialog {color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:15px;max-width:min(510px,calc(100% - 28px));width:100%;max-height:82dvh;margin:auto;padding:30px;box-shadow:0 18px 65px #28182f33}
-.student-dialog::backdrop {background:#261c2a77}
-.student-dialog h3 {margin:17px 0 4px}
-.student-dialog p {margin-top:7px}
-.student-dialog form {margin:0}
-.student-dialog form:last-child>.stu-primary {margin-top:22px}
-.student-dialog .student-close {float:right;width:44px;height:44px;font-size:1.7rem;line-height:1}
-@media(hover:hover) and (pointer:fine){
-  .stu-primary:hover:enabled:not([aria-disabled="true"]) {background:var(--berry-dark)}
-  .stu-secondary:hover:enabled,.stu-audio:hover:enabled {background:#f6f1f6}
-  .stu-link:hover:enabled,.help-trigger:hover {text-decoration:underline;text-underline-offset:3px}
-  .student-site .hear-sol:hover {background:rgba(255,255,255,.5)}
+.student-site [hidden]{display:none!important}
+.student-site button{cursor:pointer}
+.student-site button:disabled,.student-site button[aria-disabled="true"]{cursor:not-allowed}
+.student-site .icon{width:1.1em;height:1.1em;flex-shrink:0}
+.student-site h3{font-size:15px;line-height:1.4;font-weight:600}
+
+/* Header and footer: the shared Pomfret header, lined up with the page content. */
+.student-header{padding-inline:max(var(--pf-gutter),calc((100% - var(--student-width)) / 2))}
+.student-footer{padding-inline:max(var(--pf-gutter),calc((100% - var(--student-width)) / 2))}
+.student-site main{flex:1;width:calc(100% - 2 * var(--pf-gutter));max-width:var(--student-width);margin-inline:auto;padding-bottom:56px;outline:none}
+
+/* Small uppercase labels and text buttons share one style. */
+.welcome-facts li,.question-turn,.interview-time-label,.call-status,.camera-caption,.guide-option-kind,.guide-option-mark,
+.receipt-line dt,.skip-answer>span,.stu-link,.help-trigger,.invited-name{
+  font-size:var(--student-label);line-height:1.5;font-weight:600;letter-spacing:.14em;text-transform:uppercase
 }
-@media(prefers-reduced-motion:no-preference){
-  [data-press-input="pointer"] .student-site button {transition:transform 120ms var(--press-ease),background-color 120ms var(--press-ease)}
-  [data-press-input="pointer"] .student-site button:enabled:not([aria-disabled="true"]):active {transform:scale(.975)}
-  [data-press-input="pointer"] :is(.sol-speaking,.sol-poster:has([aria-pressed="true"])) .sol-face b {animation:sol-talk .45s ease-in-out infinite alternate}
-  @supports (transition-behavior:allow-discrete){
-    [data-press-input="pointer"] .student-dialog {opacity:0;transform:scale(.985);transition:opacity 100ms var(--press-ease),transform 100ms var(--press-ease),display 100ms allow-discrete,overlay 100ms allow-discrete}
-    [data-press-input="pointer"] .student-dialog[open] {opacity:1;transform:none;transition-duration:160ms}
-    [data-press-input="pointer"] .student-dialog::backdrop {opacity:0;transition:opacity 100ms var(--press-ease),display 100ms allow-discrete,overlay 100ms allow-discrete}
-    [data-press-input="pointer"] .student-dialog[open]::backdrop {opacity:1;transition-duration:160ms}
-    @starting-style {
-      [data-press-input="pointer"] .student-dialog[open] {opacity:0;transform:scale(.985)}
-      [data-press-input="pointer"] .student-dialog[open]::backdrop {opacity:0}
-    }
+
+/* Buttons. One crimson main button per screen; secondary buttons are a 1 px ink outline. */
+.stu-primary,.stu-secondary,.stu-audio,.hear-guide{
+  display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:48px;padding:12px 22px;
+  border:1px solid transparent;border-radius:0;font-size:12px;line-height:1.35;font-weight:600;letter-spacing:.14em;
+  text-transform:uppercase;text-align:center;text-decoration:none;transition:background-color .15s,color .15s,border-color .15s
+}
+.stu-primary{background:var(--pf-crimson);border-color:var(--pf-crimson);color:var(--pf-on-dark)}
+.stu-primary:active:enabled:not([aria-disabled="true"]){background:var(--pf-crimson-dark);border-color:var(--pf-crimson-dark)}
+.student-site .stu-primary:disabled,.student-site .stu-primary[aria-disabled="true"],.student-site .stu-audio:disabled{
+  background:var(--pf-paper-deep);border-color:var(--pf-paper-deep);color:var(--pf-muted);opacity:1
+}
+.stu-secondary,.stu-audio,.hear-guide{background:var(--pf-white);border-color:var(--pf-ink);color:var(--pf-ink)}
+.stu-secondary:active:enabled,.stu-audio:active:enabled,.hear-guide:active{background:var(--pf-ink);color:var(--pf-on-dark)}
+.stu-link,.help-trigger,.student-close{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:8px 2px;background:none;border:0;color:var(--pf-crimson);text-align:left}
+.student-site .stu-link:disabled{color:var(--pf-muted);opacity:1}
+.help-trigger>span:first-child{display:grid;place-items:center;width:22px;height:22px;border:1px solid currentColor;font-size:12px;letter-spacing:0}
+.student-close{font-size:28px;line-height:1;letter-spacing:0;justify-content:center;width:44px;padding:0}
+@media (hover:hover) and (pointer:fine){
+  .stu-primary:hover:enabled:not([aria-disabled="true"]){background:var(--pf-crimson-dark);border-color:var(--pf-crimson-dark)}
+  .stu-secondary:hover:enabled,.stu-audio:hover:enabled,.hear-guide:hover{background:var(--pf-ink);color:var(--pf-on-dark)}
+  .stu-link:hover:enabled,.help-trigger:hover{color:var(--pf-crimson-dark);text-decoration:underline;text-underline-offset:5px}
+}
+
+/* Placement steps: square markers, the current step in crimson. */
+.placement-progress{padding:28px 0 26px}
+.placement-progress ol{display:flex;align-items:center;margin:0;padding:0;list-style:none}
+.placement-progress li{display:flex;align-items:center;gap:10px;font-size:var(--student-label);line-height:1.3;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--pf-muted);white-space:nowrap}
+.placement-progress li+li::before{content:"";width:clamp(14px,4vw,56px);height:1px;margin:0 12px 0 2px;background:var(--pf-line-paper)}
+.step-mark{display:grid;place-items:center;width:24px;height:24px;border:1px solid var(--pf-field-border);font-size:11px;letter-spacing:0;color:var(--pf-ink);background:var(--pf-white)}
+.step-mark .icon{width:14px;height:14px}
+.placement-progress .current{color:var(--pf-heading)}
+.current .step-mark{background:var(--pf-crimson);border-color:var(--pf-crimson);color:var(--pf-on-dark)}
+.done .step-mark{background:var(--pf-ink);border-color:var(--pf-ink);color:var(--pf-on-dark)}
+
+/* Welcome: what the test is on the left, the three live guides on the right. */
+/* Three parts: what the test is, the guides, and the start button. On a phone the guides come
+   before the start button, so the student picks a guide first. */
+.welcome-sheet{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);grid-template-areas:"copy picker" "start picker";grid-template-rows:1fr auto;background:var(--pf-white);border:1px solid var(--pf-line-paper)}
+.welcome-copy{grid-area:copy;display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;padding:48px clamp(24px,4vw,56px) 0}
+.welcome-copy h1{font-size:clamp(46px,5.2vw,68px);line-height:1.02;max-width:8ch}
+.student-lead{max-width:44ch;font-size:17px;line-height:1.6;color:var(--pf-ink)}
+.welcome-copy .student-lead{margin-top:20px}
+.invited-name{margin-bottom:14px;color:var(--pf-crimson)}
+.welcome-facts{display:flex;flex-wrap:wrap;gap:10px 24px;margin:24px 0 0;padding:0;list-style:none}
+.welcome-facts li{display:inline-flex;align-items:center;gap:8px;color:var(--pf-ink)}
+.welcome-facts .icon{width:16px;height:16px;color:var(--pf-crimson)}
+.welcome-start{grid-area:start;padding:28px clamp(24px,4vw,56px) 48px}
+.welcome-start-row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 20px}
+.welcome-with{font-size:14px;color:var(--pf-muted)}
+.welcome-with strong{font-weight:600;color:var(--pf-heading)}
+.sample-link{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;font-size:14px}
+
+.guide-picker{grid-area:picker;display:flex;flex-direction:column;min-width:0;background:var(--pf-paper);border-left:1px solid var(--pf-line)}
+.guide-choice{min-width:0;margin:0;padding:32px clamp(18px,3vw,40px) 0;border:0}
+.guide-choice legend{float:left;width:100%;margin-bottom:16px;padding:0}
+.guide-options{clear:both;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.guide-option{position:relative;display:flex;flex-direction:column;min-width:0;background:var(--pf-white);border:1px solid var(--pf-line-paper);cursor:pointer}
+.guide-option input{position:absolute;top:0;left:0;width:1px;height:1px;margin:0;opacity:0;pointer-events:none}
+.guide-option-art{width:100%;aspect-ratio:1}
+.guide-option-text{display:flex;flex-direction:column;gap:2px;padding:12px 14px 4px}
+.guide-option-name{font-family:var(--pf-serif);font-size:24px;line-height:1.15;color:var(--pf-heading)}
+.guide-option-kind{color:var(--pf-muted)}
+.guide-option-mark{display:flex;align-items:center;gap:8px;padding:6px 14px 14px;color:var(--pf-muted)}
+.guide-option-mark::before{content:"";flex:none;width:10px;height:10px;border:1px solid var(--pf-ink)}
+.guide-option:has(input:checked){border-color:var(--pf-ink)}
+.guide-option:has(input:checked)::before{content:"";position:absolute;z-index:1;top:-1px;left:-1px;right:-1px;height:4px;background:var(--pf-crimson)}
+.guide-option:has(input:checked) .guide-option-mark{color:var(--pf-heading)}
+.guide-option:has(input:checked) .guide-option-mark::before{background:var(--pf-crimson);border-color:var(--pf-crimson)}
+.guide-option:has(input:focus-visible){outline:var(--pf-focus-width) solid var(--pf-crimson);outline-offset:3px}
+@media (hover:hover) and (pointer:fine){.guide-option:hover{border-color:var(--pf-ink)}}
+.guide-greeting{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px 20px;margin-top:auto;padding:22px clamp(18px,3vw,40px) 28px}
+.guide-hello{font-size:18px;line-height:1.4;color:var(--pf-heading)}
+.sound-bars{display:inline-flex;align-items:center;gap:2px;height:16px}
+.sound-bars i{width:2px;height:7px;background:currentColor}
+.sound-bars i:nth-child(2){height:14px}
+
+.student-before{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr);gap:32px;padding:44px 0 0}
+.student-before h2{font-size:30px}
+.student-before details{border-bottom:1px solid var(--pf-line-paper)}
+.student-before details:first-child{border-top:1px solid var(--pf-line-paper)}
+.student-before summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:52px;padding:12px 0;font-weight:600;color:var(--pf-heading);list-style:none;cursor:pointer}
+.student-before summary::-webkit-details-marker{display:none}
+.student-before summary::after{content:"+";font-size:20px;font-weight:400;color:var(--pf-crimson)}
+.student-before details[open] summary::after{content:"−"}
+.student-before details p{padding:0 18px 16px 0;font-size:15px;color:var(--pf-ink)}
+
+/* Device check */
+.student-step,.student-interview{max-width:var(--student-width);margin-inline:auto}
+.student-step>h1,.student-interview h1,.student-result h1{font-size:clamp(34px,4vw,48px)}
+.student-step>.student-lead{margin-top:12px;max-width:64ch}
+.device-grid{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);margin:28px 0 24px;background:var(--pf-white);border:1px solid var(--pf-line-paper)}
+.device-picture{position:relative;isolation:isolate;min-height:300px;background:var(--pf-black);color:var(--pf-on-dark)}
+.device-picture video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.camera-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:20px;text-align:center}
+.camera-placeholder>.icon{width:30px;height:30px;margin-bottom:6px;color:var(--pf-on-dark-muted)}
+.camera-placeholder>span{font-size:14px;color:var(--pf-on-dark-muted)}
+.camera-caption{position:absolute;left:0;bottom:0;display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--pf-black);color:var(--pf-on-dark)}
+.camera-caption i{width:8px;height:8px;background:var(--pf-on-dark-muted)}
+.camera-caption i.ready{background:var(--pf-on-dark)}
+.device-controls{padding:28px 32px}
+.device-controls h2,.student-dialog h2{font-size:26px}
+.device-controls>p,.record-permission p,.result-body>p:not(.student-lead),.student-dialog p,.device-speaker p{font-size:14px;color:var(--pf-muted)}
+.device-controls>p{margin:8px 0 16px}
+.level-check{display:flex;align-items:center;gap:12px;min-height:24px;margin-top:12px;font-size:13px;color:var(--pf-muted)}
+#student-mic-meter{flex:none;width:96px;height:8px;overflow:hidden;background:var(--pf-paper-deep)}
+#student-mic-meter i{display:block;width:100%;height:100%;background:var(--pf-ok);transform:scaleX(0);transform-origin:left}
+.device-speaker{display:flex;align-items:center;gap:18px;margin-top:22px;padding-top:20px;border-top:1px solid var(--pf-line)}
+.speaker-guide{flex:none;width:96px;aspect-ratio:1;border:1px solid var(--pf-line)}
+.device-speaker p{margin:2px 0 2px}
+.device-speaker .stu-link{padding:6px 0}
+.record-permission label{display:flex;align-items:center;gap:12px;min-height:44px;font-weight:600;line-height:1.45;color:var(--pf-heading)}
+.record-permission input{flex:none;width:20px;height:20px;margin:2px 0 0;accent-color:var(--pf-crimson)}
+.record-permission p{max-width:64ch;margin:6px 0 0 32px}
+.step-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px 24px;margin-top:24px}
+.student-site .stu-warning{margin:14px 0;padding:10px 14px;background:var(--pf-white);border-left:3px solid var(--pf-warn);font-size:14px;color:var(--pf-ink)}
+
+/* About you: one white sheet, split by rules, before the device check */
+.about-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:28px 0 0;background:var(--pf-white);border:1px solid var(--pf-line-paper)}
+.about-field{min-width:0;margin:0;padding:22px 28px 24px;border:0;border-bottom:1px solid var(--pf-line)}
+.about-field:nth-child(odd):not(.about-home){border-right:1px solid var(--pf-line)}
+.about-home{grid-column:1/-1;border-bottom:0}
+.about-field>label,.about-home legend{display:block;margin-bottom:10px;padding:0;font-weight:600;line-height:1.45;color:var(--pf-heading)}
+.about-optional{font-weight:400;color:var(--pf-muted)}
+.about-field[aria-invalid="true"] legend,.about-field:has([aria-invalid="true"])>label{color:var(--pf-heading)}
+.about-field [aria-invalid="true"]{border-color:var(--pf-warn)}
+.about-choices{display:flex;flex-wrap:wrap;gap:10px 28px}
+.about-choice{display:flex;align-items:center;gap:10px;min-height:44px;padding-right:6px;font-size:15px;color:var(--pf-ink);cursor:pointer}
+.about-choice input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--pf-crimson)}
+.student-site .about-error{margin:10px 0 0;padding:6px 12px}
+.about-note>p:not(.student-lead){margin-top:14px;max-width:64ch;font-size:15px;color:var(--pf-ink)}
+.about-note .about-anyway{font-weight:600}
+.early-note{margin-top:12px}
+/* The kind early finish: while the guide says thanks, only the words stay on the panel. */
+.student-interview.is-thanking .student-play-actions,.student-interview.is-thanking .hearing-issue,
+.student-interview.is-thanking #send-reply,.student-interview.is-thanking .skip-answer{display:none}
+
+/* The conversation as a video call. The guide fills most of the stage; the student's camera
+   is a tile beside it. Captions sit under the guide. On a phone (600 px and under, at the end
+   of this file) the camera becomes an inset in the guide tile and the answer block docks to
+   the bottom of the screen. */
+.interview-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;margin-bottom:20px}
+.interview-time{display:flex;align-items:center;gap:10px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.record-dot{display:inline-block;flex:none;width:10px;height:10px;border-radius:50%;background:var(--pf-crimson)}
+#elapsed{font-size:15px;font-weight:500;color:var(--pf-heading)}
+.call-grid{display:grid;grid-template-columns:minmax(0,2.15fr) minmax(0,1fr);gap:8px;padding:8px;background:var(--pf-black)}
+.call-main{display:flex;flex-direction:column;min-width:0}
+.call-tile{position:relative;margin:0;min-width:0;overflow:hidden}
+.call-guide{width:100%;aspect-ratio:16/10}
+.call-you-tile{min-height:200px;background:var(--pf-ink)}
+.call-you-tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.call-plate{position:absolute;left:0;bottom:0;display:flex;align-items:baseline;gap:12px;max-width:100%;padding:8px 14px 10px;background:var(--pf-black);color:var(--pf-on-dark)}
+.call-name,.call-you{font-family:var(--pf-serif);font-size:20px;line-height:1.1;color:var(--pf-on-dark)}
+.call-you{font-family:var(--pf-sans);font-size:13px;font-weight:600;letter-spacing:.14em;text-transform:uppercase}
+.call-status{display:inline-flex;align-items:center;gap:8px;color:var(--pf-on-dark-muted)}
+.call-status .sound-bars{height:14px;gap:3px}
+.call-status .sound-bars i{width:3px;height:6px}
+.call-status .sound-bars i:nth-child(2){height:12px}
+.call-captions{padding:14px 18px 16px;background:var(--pf-black);color:var(--pf-on-dark)}
+.call-captions p{max-width:64ch;margin:2px 0;font-size:19px;line-height:1.45}
+.call-captions strong{font-weight:600;color:var(--pf-on-dark-muted)}
+.call-panel{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);background:var(--pf-white);border:1px solid var(--pf-line-paper);border-top:0}
+.question-area{padding:22px 28px 18px}
+.question-turn{color:var(--pf-crimson)}
+.question-area h2{margin-top:4px;font-size:26px}
+.question-instruction{margin:6px 0 12px;font-size:14px;color:var(--pf-muted)}
+.student-play-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 20px}
+.stu-audio{min-width:12.5rem}
+.stu-audio[data-action="play-listening"]{min-width:16rem}
+.student-site :is(#student-play,#send-reply)>span:first-child{display:inline-flex}
+.hearing-issue{margin-top:4px}
+.student-answer{display:flex;flex-direction:column;gap:14px;padding:22px 28px;border-left:1px solid var(--pf-line)}
+.answer-copy{flex:1 1 auto}
+.student-answer h3{font-size:16px}
+.student-answer p{margin-top:4px;font-size:14px;color:var(--pf-muted)}
+.student-answer .stu-primary{width:100%}
+/* The two "unfamiliar" choices sit under the answer button, in the same block. */
+.skip-answer,.interview-foot{display:flex;flex-wrap:wrap;align-items:center;gap:0 20px}
+.skip-answer{margin-top:-6px}
+.skip-answer>span{flex-basis:100%;padding-top:2px;color:var(--pf-muted)}
+.interview-foot{padding:10px 0}
+.interview-foot{justify-content:space-between;border-top:1px solid var(--pf-line-paper);font-size:13px;color:var(--pf-muted)}
+
+/* Finish and the other result screens: one white sheet. The guide says goodbye. */
+.student-result{display:grid;grid-template-columns:minmax(0,1fr);max-width:920px;margin:8px auto 0;background:var(--pf-white);border:1px solid var(--pf-line-paper)}
+.student-result--guide{grid-template-columns:minmax(0,300px) minmax(0,1fr)}
+.result-guide{display:flex;flex-direction:column;margin:0;border-right:1px solid var(--pf-line)}
+.result-guide-art{width:100%;aspect-ratio:4/5}
+.result-guide figcaption{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 12px;padding:14px 18px;border-top:1px solid var(--pf-line)}
+.result-guide .call-name{color:var(--pf-heading)}
+.result-guide figcaption span[lang]{font-size:15px;color:var(--pf-ink)}
+.result-body{padding:clamp(24px,4.5vw,52px)}
+.result-body>.student-lead{margin-top:12px}
+.result-icon{display:grid;place-items:center;width:52px;height:52px;margin:clamp(24px,4.5vw,52px) 0 -16px clamp(24px,4.5vw,52px);border:1px solid var(--pf-ink);color:var(--pf-ink)}
+.result-icon .icon{width:24px;height:24px}
+.receipt-line{display:flex;flex-wrap:wrap;gap:16px clamp(28px,5vw,72px);margin:26px 0;padding:16px 0;border-block:1px solid var(--pf-line)}
+.receipt-line dt{color:var(--pf-muted)}
+.receipt-line dd{margin:4px 0 0;font-family:var(--pf-serif);font-size:30px;line-height:1.1;color:var(--pf-heading);letter-spacing:.02em;font-variant-numeric:lining-nums tabular-nums}
+.result-body>.stu-primary,.result-body>.stu-secondary{margin-top:22px}
+
+/* Dialogs */
+.student-dialog{width:100%;max-width:min(520px,calc(100% - 28px));max-height:82dvh;margin:auto;padding:30px;background:var(--pf-white);color:var(--pf-ink);border:1px solid var(--pf-ink);border-radius:0}
+.student-dialog::backdrop{background:var(--pf-backdrop)}
+.student-dialog h3{margin:18px 0 4px}
+.student-dialog p{margin-top:6px}
+.student-dialog form{margin:0}
+.student-dialog form:first-child{float:right;margin:-12px -12px 0 0}
+.student-dialog form:last-child>.stu-primary{margin-top:24px}
+
+@media (prefers-reduced-motion:no-preference){
+  .call-status.is-speaking .sound-bars i{animation:call-talk .5s ease-in-out infinite alternate}
+  .call-status.is-speaking .sound-bars i:nth-child(2){animation-delay:-.25s}
+  .call-status.is-speaking .sound-bars i:nth-child(3){animation-delay:-.4s}
+  .hear-guide[aria-pressed="true"] .sound-bars i{animation:call-talk .5s ease-in-out infinite alternate}
+  .hear-guide[aria-pressed="true"] .sound-bars i:nth-child(2){animation-delay:-.25s}
+}
+@keyframes call-talk{from{transform:scaleY(.4)}to{transform:scaleY(1.6)}}
+
+@media (max-width:980px){
+  .welcome-sheet{grid-template-columns:minmax(0,1fr);grid-template-areas:"copy" "picker" "start";grid-template-rows:auto}
+  .welcome-copy{padding:36px clamp(20px,4vw,48px) 28px}
+  .guide-picker{border-left:0;border-block:1px solid var(--pf-line)}
+  .welcome-start{padding:24px clamp(20px,4vw,48px) 32px}
+  .welcome-copy h1{max-width:none}
+  .call-panel{grid-template-columns:minmax(0,1fr)}
+  .student-answer{border-left:0;border-top:1px solid var(--pf-line)}
+}
+@media (max-width:680px){
+  .about-form{grid-template-columns:1fr}
+  .about-field:nth-child(odd):not(.about-home){border-right:0}
+  .about-field{padding:18px 18px 20px}
+  .student-site{font-size:15px}
+  /* Keep Help on the first row of the header; its word stays for screen readers. */
+  .student-header{flex-wrap:nowrap;align-items:center}
+  .student-header .pf-wordmark{flex:1 1 auto}
+  .help-trigger{flex:none;justify-content:center;min-width:44px}
+  .help-trigger>span:first-child{width:28px;height:28px;font-size:14px}
+  .help-word{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .placement-progress{padding:20px 0 18px}
+  .placement-progress ol{justify-content:space-between}
+  .placement-progress li{gap:6px}
+  .placement-progress li+li::before{flex:1;width:auto;min-width:8px;margin:0 6px 0 0}
+  .placement-progress li+li{flex:1}
+  /* Only the current step keeps its name on a phone; the others stay readable to screen readers. */
+  .placement-progress li:not(.current) .step-name{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .welcome-copy{padding:28px 20px 24px}
+  .welcome-start{padding:20px 20px 24px}
+  .welcome-copy h1{font-size:clamp(38px,11vw,48px)}
+  .student-lead{font-size:16px}
+  .welcome-facts{margin:18px 0 0}
+  .welcome-start .stu-primary{width:100%}
+  .guide-choice{padding:24px 16px 0}
+  .guide-options{gap:8px}
+  .guide-option-text{padding:10px 8px 2px}
+  .guide-option-name{font-size:20px}
+  .guide-option-mark{padding:4px 8px 10px;gap:6px;letter-spacing:.12em}
+  .guide-option-kind{letter-spacing:.12em}
+  .guide-greeting{padding:18px 16px 22px}
+  .guide-greeting .hear-guide{width:100%}
+  .student-before{grid-template-columns:minmax(0,1fr);gap:12px;padding-top:32px}
+  .student-before h2{font-size:24px}
+  .device-grid{grid-template-columns:minmax(0,1fr);margin:20px 0}
+  .device-picture{min-height:190px}
+  .device-controls{padding:20px}
+  .device-controls h2,.student-dialog h2{font-size:22px}
+  .speaker-guide{width:80px}
+  .step-actions .stu-primary{width:100%}
+  .interview-heading{margin-bottom:14px}
+  .student-step>h1,.student-interview h1,.student-result h1{font-size:30px}
+  .call-grid{grid-template-columns:minmax(0,1fr);gap:6px;padding:6px}
+  .call-you-tile{min-height:0;height:120px}
+  .call-plate{padding:6px 10px 8px}
+  .call-captions{padding:12px 14px}
+  .call-captions p{font-size:17px}
+  .question-area,.student-answer{padding:18px 16px}
+  .question-area h2{font-size:22px}
+  .student-play-actions{gap:8px 16px}
+  .stu-audio,.stu-audio[data-action="play-listening"]{min-width:0;flex:1 1 9rem;padding-inline:14px}
+  .question-instruction{margin-bottom:10px}
+  .student-result--guide{grid-template-columns:minmax(0,1fr)}
+  .result-guide{flex-direction:row;align-items:stretch;border-right:0;border-bottom:1px solid var(--pf-line)}
+  .result-guide-art{width:120px;flex:none;aspect-ratio:1}
+  .result-guide figcaption{flex-direction:column;justify-content:center;border-top:0;border-left:1px solid var(--pf-line)}
+  .result-body>.stu-secondary,.result-body>.stu-primary{width:100%}
+  .student-dialog{padding:22px}
+}
+/* A phone call, 600 px wide and under. The guide fills the call tile, and the student's camera
+   is a small inset in its top corner. Captions sit over the bottom of the tile, and the guide
+   is lifted above them, so the mouth stays in view while the guide talks. The answer block
+   (the answer button and the two "unfamiliar" choices) is docked to the bottom of the screen
+   for the whole conversation, so no one scrolls to answer. */
+@media (max-width:600px){
+  .student-interview{
+    --call-tile-w:calc(100vw - 2 * var(--pf-gutter) - 12px);
+    --call-tile-h:min(calc(var(--call-tile-w) * .75),max(170px,calc(100vh - 470px)))
   }
+  @supports (height:100svh){.student-interview{--call-tile-h:min(calc(var(--call-tile-w) * .75),max(170px,calc(100svh - 470px)))}}
+  .interview-heading{margin-bottom:10px;gap:4px 16px}
+  .call-grid{position:relative;display:block}
+  .call-main{display:flex;flex-direction:column;min-height:var(--call-tile-h)}
+  /* The guide keeps at least 62% of the tile: in its art the mouth sits about 57% to 75% down. */
+  .call-guide-tile{flex:1 0 auto;min-height:calc(var(--call-tile-h) * .62)}
+  .call-guide{position:absolute;inset:0;width:auto;height:auto;aspect-ratio:auto}
+  .call-captions{flex:none;padding:8px 12px 10px}
+  .call-captions p{font-size:15px;line-height:1.4}
+  .call-you-tile{position:absolute;z-index:1;top:12px;right:12px;width:22%;min-width:62px;height:auto;min-height:0;aspect-ratio:3/4;outline:1px solid var(--pf-black)}
+  .call-plate--you{padding:2px 6px 3px}
+  .call-plate--you .call-you{font-size:11px}
+  .call-plate--you .call-status{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .question-area{padding:14px 16px 16px}
+  .question-instruction{margin:4px 0 8px;font-size:13px}
+  /* The dock. */
+  .student-answer{position:fixed;z-index:5;left:0;right:0;bottom:0;gap:8px;padding:10px var(--pf-gutter) calc(10px + env(safe-area-inset-bottom,0px));background:var(--pf-white);border:0;border-top:1px solid var(--pf-ink)}
+  .answer-copy{flex:none}
+  .student-answer h3{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .student-answer p{margin:0;font-size:13px;line-height:1.4}
+  .skip-answer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 10px;margin:0}
+  .skip-answer>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  .skip-answer .stu-link{justify-content:center;min-height:44px;padding:4px 6px;border:1px solid var(--pf-line-paper);text-align:center;letter-spacing:.1em}
+  /* Room under the page, so the end of it scrolls clear of the dock. */
+  .student-site:has(.student-answer){padding-bottom:210px}
+  html:has(.student-answer){scroll-padding-bottom:210px}
 }
-@media(min-width:1500px){.welcome-pair{min-height:440px}}
-@media(max-width:760px){
-  .school-header-inner,.student-site main {width:calc(100% - 40px)}
-  .school-header-inner {min-height:65px}
-  .school-wordmark {font-size:32px}
-  .school-id {gap:12px}
-  .school-unit {font-size:.77rem;padding-left:12px}
-  .student-site .placement-progress {padding:20px 0}
-  .placement-progress li {gap:4px;font-size:.73rem}
-  .placement-progress li+li:before {width:12px;margin-right:4px}
-  .welcome-copy {padding:26px}
-  .welcome-copy h1 {font-size:3.5rem}
-  .welcome-pair {min-height:342px}
-  .poster-greeting {left:10%}
-  .sol-signature {padding:10px 14px}
-  .device-controls {padding:18px 20px}
-  .interview-heading {align-items:flex-start;flex-direction:column;gap:9px}
+@media (max-width:360px){
+  .guide-choice{padding-inline:12px}
+  .guide-options{gap:6px}
+  .guide-option-text{padding-inline:6px}
+  .guide-option-mark{padding-inline:6px}
+  .guide-greeting{padding-inline:12px}
+  /* The call's heading stays on one line, so the call tile starts higher, and the question
+     area is a little tighter, so on a 568 px tall screen the guide, the question, Play and Read
+     all fit above the docked answer block. */
+  .student-interview h1{font-size:24px}
+  .question-area{padding:12px 14px}
+  .question-area h2{margin-top:2px;font-size:21px}
+  .question-instruction{margin:2px 0 6px}
+  /* With captions shown the guide tile is short and the guide small, and the full name plate
+     ("Río · Asking") reached across the guide's mouth. Keep the name and the sound bars; the
+     status word stays for screen readers only. */
+  .call-main:has(.call-captions:not([hidden])) .call-guide-tile>.call-plate{gap:8px;padding:5px 8px 6px}
+  .call-main:has(.call-captions:not([hidden])) .call-guide-tile>.call-plate .call-status>span:not(.sound-bars){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+  /* Five steps (About you added) still fit on one line at 320 px. */
+  .placement-progress li{gap:4px}
+  .placement-progress li+li::before{min-width:4px;margin:0 2px 0 0}
 }
-@media(max-width:580px){
-  .school-header-inner,.student-site main {width:calc(100% - 32px)}
-  .placement-progress li {font-size:.67rem}
-  .placement-progress ol {justify-content:space-between}
-  .placement-progress li+li:before {width:7px;margin:0 2px 0 0}
-  .step-mark {width:17px;height:17px;font-size:.61rem}
-  .welcome-pair {grid-template-columns:1fr;border-radius:13px}
-  .welcome-copy {padding:25px 22px}
-  .welcome-copy h1 {font-size:clamp(2.7rem,10.5vw,3.6rem);max-width:none}
-  .welcome-copy .student-lead {margin-top:12px}
-  .welcome-facts {margin:15px 0 18px;font-size:.78rem}
-  .sol-poster {min-height:170px;border-top:1px solid var(--line);display:flex;align-items:center;padding-left:12%}
-  .sol-poster>.sol-portrait {width:114px;transform:rotate(-8deg)}
-  .poster-greeting {top:10px;left:9%;font-size:1.4rem}
-  .sol-signature {inset:0 5% 0 auto;max-width:49%;padding:0;justify-content:center;align-items:flex-start;flex-direction:column;gap:10px;background:transparent;border:0}
-  .sol-signature strong {font-size:1.65rem}
-  .student-before {grid-template-columns:1fr;gap:13px;padding-top:24px}
-  .student-before summary {padding:12px 0;font-size:.94rem}
-  .device-grid {grid-template-columns:1fr;margin:18px 0}
-  .device-picture {min-height:152px}
-  .device-controls h2 {font-size:1.6rem}
-  .device-controls {padding:18px}
-  .device-speaker {margin-top:10px;padding-top:10px}
-  .student-step>h1,.student-interview h1,.student-result h1 {font-size:2.4rem}
-  .student-stage {display:flex;flex-direction:column-reverse}
-  .sol-on-call {min-height:82px;display:flex;align-items:center;padding:9px 17px;gap:10px}
-  .sol-on-call .sol-portrait {width:58px;margin:0}
-  .sol-tag {position:static}
-  .question-area {padding:17px}
-  .question-turn {margin-bottom:6px}
-  .question-area>p {margin:7px 0 12px}
-  .question-area h2 {font-size:1.77rem}
-  .student-answer {align-items:flex-start;flex-direction:column;gap:12px;margin-top:12px;padding:17px}
-  .student-answer .stu-primary {width:100%}
-  .skip-answer {gap:0 15px}
-  .skip-answer>span {flex-basis:100%;padding-top:4px}
-  .student-site .skip-answer .stu-link {font-size:.82rem}
-  .student-result {margin-top:0;padding:25px 20px}
-  .student-dialog {padding:22px}
+@media (prefers-reduced-motion:reduce){
+  .student-site *,.student-site *::before,.student-site *::after{animation:none!important;transition:none!important}
 }
-@media(max-width:355px){.placement-progress li+li:before{display:none}.placement-progress li{gap:3px}.school-id{gap:9px}.school-unit{padding-left:9px}.welcome-facts{gap:5px}.welcome-copy{padding:22px 16px}}
-@media(prefers-reduced-motion:reduce){.student-site *,.student-site *:before,.student-site *:after{animation:none!important;transition:none!important}}
-.welcome-copy .invited-name {margin-bottom:8px;font-weight:600;color:var(--berry)}

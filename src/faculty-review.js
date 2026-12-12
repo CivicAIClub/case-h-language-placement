@@ -52,17 +52,17 @@ export function mountFacultyReview(root,packet,{offline=false}={}){
   const options=(values,current)=>'<option value="">Choose…</option>'+values.map(v=>`<option ${v===current?'selected':''}>${esc(v)}</option>`).join('');
   function judge(c){
     const draft=get('draft.'+c.id)||{};
-    return `<section><h2>Your placement</h2><p>Choose a course or request more evidence. Give a detail you heard that supports your decision.</p>
+    return `<section class="judge"><h2>Your placement</h2><p>Choose a course or request more evidence. Give a detail you heard that supports your decision.</p>
       <form id="decision"><label for="course">Course or follow-up</label><select id="course" required>${options([...packet.courses,FOLLOWUP],draft.course)}</select>
       <label for="basis">Evidence reviewed</label><select id="basis" required>${options(BASES,draft.basis)}</select>
       <label for="reason">What did the learner say that mattered?</label><textarea id="reason" rows="3" maxlength="2500" required>${esc(draft.reason)}</textarea>
       <label for="more">What else would you need to hear or see? (optional)</label><textarea id="more" rows="2" maxlength="1600">${esc(draft.more)}</textarea>
-      <div class="actions"><button type="submit" class="primary">Save first judgment and reveal comparison</button></div></form></section>`;
+      <div class="actions"><button type="submit" class="button primary">Save first judgment and reveal comparison</button></div></form></section>`;
   }
   function reviewed(c,r){
     const cmp=c.comparison;
-    return `<section><h2>Your first judgment</h2><p class="decision">${esc(r.course)}</p><p>${esc(r.basis)}</p><blockquote>${esc(r.reason)}</blockquote>${r.more?`<p>Further evidence requested · ${esc(r.more)}</p>`:''}
-      <div class="comparison"><h3>Independent local comparison</h3><p><strong>${esc(cmp.course||FOLLOWUP)}</strong></p>
+    return `<section class="judged"><h2>Your first judgment</h2><div class="decision-card"><span class="decision-label">Saved · locked</span><p class="decision">${esc(r.course)}</p><p>${esc(r.basis)}</p><blockquote>${esc(r.reason)}</blockquote>${r.more?`<p>Further evidence requested · ${esc(r.more)}</p>`:''}</div>
+      <div class="comparison"><span class="comparison-label">Suggested by the local comparison · not a decision</span><h3>Independent local comparison</h3><p class="comparison-course">${esc(cmp.course||FOLLOWUP)}</p>
       <p>The prototype looks for familiar Spanish constructions in its offline transcription. Faculty judge accuracy, fluency and readiness for honors.</p>
       ${cmp.missing.length?`<p>The rules could not identify evidence for ${esc(cmp.missing.join(', ').toLowerCase())} in this excerpt.</p>`:''}
       ${cmp.evidence.length?`<details><summary>Inspect the recognized phrases</summary>${cmp.evidence.map(e=>`<p>Turn ${e.turn} · ${esc(e.labels.join(', '))}</p><blockquote lang="es">${esc(e.quote)}</blockquote>`).join('')}</details>`:'<p>The recognizer found too little usable language for a comparison.</p>'}</div>
@@ -71,22 +71,23 @@ export function mountFacultyReview(root,packet,{offline=false}={}){
   }
   function caseView(c){
     const saved=get('saved.'+c.id);
-    return `<section><h2 tabindex="-1" id="packet-heading">Case ${esc(c.id)}</h2><p>${esc(c.context)}</p>
-      <audio controls preload="none" aria-label="Spanish interview for case ${esc(c.id)}" src="${esc(c.audio)}"></audio>
+    return `<section class="case"><h2 tabindex="-1" id="packet-heading" class="case-title">Case ${esc(c.id)}</h2><p>${esc(c.context)}</p>
+      <div class="player"><span class="player-label">Interview recording · synthesized voices</span><audio controls preload="none" aria-label="Spanish interview for case ${esc(c.id)}" src="${esc(c.audio)}"></audio></div>
       <details class="transcript"><summary>Read the Spanish script</summary><ol>${c.turns.map(t=>`<li>${t.passage.map(l=>`<p lang="es"><strong>${esc(l.speaker)}</strong> · ${esc(l.text)}</p>`).join('')}<p lang="es"><strong>Sol</strong> · ${esc(t.question)}</p>${t.answer?`<p lang="es"><strong>Learner</strong> · ${esc(t.answer)}</p>`:'<p>Response unavailable in this excerpt.</p>'}</li>`).join('')}</ol></details></section>
       ${saved?reviewed(c,saved):judge(c)}`;
   }
   function show(){
-    root.innerHTML=`<header><h1>Spanish placement review</h1><p>Pablo, listen to each invented interview and decide where you would place the learner at Pomfret. Your first judgment unlocks the prototype’s comparison.</p>
+    const saved=allReviews().length;
+    root.innerHTML=`<div class="intro"><div><p class="eyebrow">Practice review · invented interviews</p><h1>Spanish placement review</h1><p>Pablo, listen to each invented interview and decide where you would place the learner at Pomfret. Your first judgment unlocks the prototype’s comparison.</p>
       <p class="fine">The student voices are synthesized. Use these excerpts to discuss language and course boundaries. Pronunciation and microphone quality need human recordings.</p>
-      ${offline?'':'<div class="tools"><a href="/exports/pablo-placement-review.html" download>Download packet for offline review</a><a href="/studio">Back to the studio</a></div>'}</header>
-      <p class="progress">${allReviews().length} of ${packet.cases.length} first judgments saved</p>
-      <nav aria-label="Review cases">${packet.cases.map(c=>`<button data-case="${c.id}" ${!questionPage&&active===c.id?'aria-current="page"':''}>Case ${c.id}${get('saved.'+c.id)?' ✓':''}</button>`).join('')}
+      ${offline?'':'<div class="tools"><a href="/exports/pablo-placement-review.html" download>Download packet for offline review</a><a href="/studio">Back to the studio</a></div>'}</div>
+      <p class="progress"><span class="progress-count">${saved}</span><span class="progress-of">of ${packet.cases.length}</span><span class="progress-label">first judgments saved</span></p></div>
+      <nav class="case-tabs" aria-label="Review cases">${packet.cases.map(c=>`<button data-case="${c.id}" ${!questionPage&&active===c.id?'aria-current="page"':''}>Case ${c.id}${get('saved.'+c.id)?'<span class="case-saved">Saved</span>':''}</button>`).join('')}
       <button id="show-questions" ${questionPage?'aria-current="page"':''}>Department questions</button></nav>
-      ${questionPage?`<section><h2 id="packet-heading" tabindex="-1">Department questions</h2><p>These answers will help the team revise the interview and the summer invitation.</p>
+      ${questionPage?`<section class="questions"><h2 id="packet-heading" tabindex="-1" class="case-title">Department questions</h2><p>These answers will help the team revise the interview and the summer invitation.</p>
       ${QUESTIONS.map(([key,q])=>`${key==='invitation'?`<h3>Draft summer invitation for faculty review</h3><blockquote>${esc(INVITATION)}</blockquote>`:''}<label for="q-${key}">${esc(q)}</label><textarea data-question="${key}" id="q-${key}" maxlength="2500" rows="2">${esc(get('question.'+key)||'')}</textarea>`).join('')}</section>`:caseView(selected())}
       <div class="toolbar"><h3>Review file</h3><p>Export your decisions and department notes to keep a copy or return them to the case team.</p>
-      <div class="actions"><button data-export>Export my review</button><button data-import>Open a saved review</button><input type="file" accept=".json,application/json" class="fileinput" hidden></div></div>
+      <div class="actions"><button class="button" data-export>Export my review</button><button class="button" data-import>Open a saved review</button><input type="file" accept=".json,application/json" class="fileinput" hidden></div></div>
       <p role="status" id="msg">${esc(message)}</p><p class="notice" id="storage-note">${volatile?'Browser storage is unavailable. Export your review before closing.':''}</p>`;
   }
   function say(text){message=text;const el=root.querySelector('#msg');if(el)el.textContent=text;}
