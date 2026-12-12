@@ -8,7 +8,8 @@ import {fileURLToPath} from 'node:url';
 import {MOUTH_SHAPES, phrases, spanishToShapes} from '../src/guides/visemes.js';
 import {buildTimeline, decodeLoudness, encodeLoudness, estimatedLoudness, loudnessFromSamples, sampleTimeline, speechSegments} from '../src/guides/timing.js';
 import {SHAPES, mouthPaths, mouthTarget, restingMouth, stepMouth} from '../src/guides/mouth.js';
-import {GUIDE_STATES, LISTENING_ALONG, ONE_SHOT, createGuideBrain} from '../src/guides/states.js';
+import {GUIDE_STATES, LISTENING_ALONG, ONE_SHOT, POSES, STILL_POSE, createGuideBrain} from '../src/guides/states.js';
+import {lidTravel, lowerLidTravel} from '../src/guides/art-parts.js';
 import {createGuideCore} from '../src/guides/guide.js';
 import {CLIP_IDS, GUIDES, guideClip, ownVoiceUrl} from '../src/guides/voices.js';
 import {CLIP_LOUDNESS, OWN_VOICE_CLIPS} from '../src/guides/voice-manifest.js';
@@ -154,6 +155,126 @@ test('loud speech opens the mouth wider than quiet speech, and reduced motion on
   const drawing = mouthPaths(sol.geometry.mouth, SHAPES.a, .5);
   assert.match(drawing.inner, /^M [\d.]+ [\d.]+ C/);
   assert.equal(mouthPaths(sol.geometry.mouth, SHAPES.closed).inner, '', 'a closed mouth has no opening');
+});
+
+// --- Round 2: mouths you can see, eyes that don't stare, a capybara that reads as one ---
+
+const ARTS = [sol, luna, rio];
+const bbox = d => {
+  const numbers = (d.match(/-?[\d.]+/g) ?? []).map(Number);
+  const xs = numbers.filter((_, i) => i % 2 === 0), ys = numbers.filter((_, i) => i % 2 === 1);
+  return {width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys)};
+};
+
+test('the open "a" mouth is at least 12% of each head\'s height, and wider shapes are wider', () => {
+  for (const art of ARTS) {
+    const {face, mouth} = art.geometry;
+    const a = mouthPaths(mouth, SHAPES.a, STILL_POSE.smile);
+    const share = a.height / (face.bottom - face.top);
+    assert.ok(share >= .12, `${art.id}: "a" is ${(share * 100).toFixed(1)}% of the head`);
+    const width = shape => bbox(mouthPaths(mouth, SHAPES[shape], STILL_POSE.smile).inner).width;
+    assert.ok(width('i') > width('e') && width('e') > width('a') && width('a') > width('o') && width('o') > width('u'), art.id + ': i > e > a > o > u in width');
+    const height = shape => mouthPaths(mouth, SHAPES[shape], STILL_POSE.smile).height;
+    assert.ok(height('a') > height('o') && height('o') > height('e') && height('e') > height('i'), art.id + ': a > o > e > i in height');
+  }
+});
+
+test('each mouth shape shows its own parts: teeth, tongue, tucked lip or pursed lips', () => {
+  const g = sol.geometry.mouth;
+  const draw = shape => mouthPaths(g, SHAPES[shape], STILL_POSE.smile);
+  const closed = draw('closed');
+  for (const part of ['inner','teeth','lower','tongue','tuck']) assert.equal(closed[part], '', 'a closed mouth shows no ' + part);
+  assert.equal(closed.lineOpacity, 1);
+  assert.ok(draw('a').tongue && !draw('a').lower, '"a" shows the tongue');
+  assert.ok(draw('e').teeth && !draw('e').tuck, '"e" shows the upper teeth');
+  assert.ok(draw('i').teeth && draw('i').lower, '"i" shows both rows of teeth');
+  assert.ok(draw('consonant').tongue && !draw('consonant').lower, 'a consonant shows the tongue behind the teeth');
+  assert.ok(draw('f').tuck && draw('f').teeth && !draw('f').tongue, '"f" rests the teeth on the tucked lip');
+  assert.ok(!draw('o').teeth && !draw('u').teeth, '"o" and "u" hide the teeth');
+  assert.ok(draw('u').lipWidth > draw('a').lipWidth * 1.5 && draw('o').lipWidth > draw('a').lipWidth * 1.5, 'pursed lips for "o" and "u"');
+  // No two speaking shapes share the same numbers closely: each pair differs by at least .5 in total.
+  const names = Object.keys(SHAPES);
+  for (let i = 0; i < names.length; i++) for (let j = i + 1; j < names.length; j++) {
+    const gap = Object.keys(SHAPES.closed).reduce((sum, key) => sum + Math.abs(SHAPES[names[i]][key] - SHAPES[names[j]][key]), 0);
+    assert.ok(gap >= .5, `${names[i]} and ${names[j]} differ by ${gap.toFixed(2)}`);
+  }
+});
+
+test('quiet syllables still show their shape, and the jaw drops with the mouth', () => {
+  const soft = mouthTarget({shape:'a', level:0, voiced:true});
+  assert.ok(soft.open >= .55, 'a quiet "a" still opens more than half way');
+  const a = mouthPaths(rio.geometry.mouth, SHAPES.a, 0), e = mouthPaths(rio.geometry.mouth, SHAPES.e, 0);
+  assert.ok(a.jaw > e.jaw && e.jaw > 0 && mouthPaths(rio.geometry.mouth, SHAPES.closed, 0).jaw === 0);
+});
+
+test('the head moves with the jaw while the guide talks', () => {
+  const run = sample => {
+    const brain = createGuideBrain({random: seeded(11)});
+    brain.pose(0);
+    brain.setState('speaking', 0);
+    let lowest = Infinity;
+    for (let now = 16; now < 600; now += 16) lowest = Math.min(lowest, brain.pose(now, sample).headY);
+    return lowest;
+  };
+  const talking = run({shape:'a', level:1, voiced:true});
+  const silent = run({shape:'closed', level:0, voiced:false});
+  assert.ok(silent - talking >= 3, `the head lifts ${(silent - talking).toFixed(1)} units on an open "a"`);
+  const listening = createGuideBrain({random: seeded(11)});
+  listening.pose(0);
+  listening.setState('listening', 0);
+  for (let now = 16; now < 600; now += 16) assert.ok(listening.pose(now, {shape:'a', level:1, voiced:true}).headY > -1, 'only while speaking');
+});
+
+test('no rings round the eyes: each guide has its own eye shape, and the lid rests over the top of the iris', () => {
+  const shapes = new Set();
+  for (const art of ARTS) {
+    const markup = art.svg('t');
+    for (const side of ['l','r']) {
+      const geometry = art.geometry.eyes[side];
+      shapes.add(geometry.shape);
+      const start = markup.indexOf(`data-rig="eye-${side}"`);
+      const block = markup.slice(start, markup.indexOf(`data-rig="brow-`, start));
+      assert.doesNotMatch(block, /<(?:ellipse|circle)[^>]*stroke=/, `${art.id}: no ringed outline or iris ring`);
+      // Nothing round sits behind the eye as a ring of another colour (round 1 had gold and cream rings).
+      assert.doesNotMatch(markup, new RegExp(`<ellipse cx="${geometry.x}" cy="${geometry.y}" rx="(?:2[4-9]|3\\d)`), art.id + ': no ring behind the eye');
+      const lidEdge = geometry.y - geometry.ry + geometry.rest * geometry.ry * 2;
+      const irisTop = geometry.y + 1 - geometry.irisR;
+      assert.ok(lidEdge > irisTop + .5, `${art.id}: the resting lid covers the top of the iris (${lidEdge.toFixed(1)} vs ${irisTop.toFixed(1)})`);
+      assert.ok(lidEdge + lidTravel(geometry) >= geometry.y + geometry.ry, art.id + ': a blink shuts the eye');
+      assert.ok(lowerLidTravel(geometry) > geometry.ry, art.id + ': a full smile lifts the lower lid past the middle of the eye');
+    }
+  }
+  assert.equal(shapes.size, 3, 'three different eye shapes');
+});
+
+test('greeting and encouraging smile with the eyes; no state opens the eyes wide', () => {
+  for (const state of ['greeting','encouraging','goodbye']) {
+    assert.ok(POSES[state].squint >= .45, state + ' lifts the lower lids');
+    assert.ok(POSES[state].smile >= .9, state + ' smiles');
+  }
+  for (const [state, pose] of Object.entries(POSES)) assert.ok(pose.lid >= -.15, state + ' keeps the lids relaxed');
+  const brain = createGuideBrain({random: seeded(8)});
+  brain.pose(0);
+  brain.setState('encouraging', 0);
+  const pose = Array.from({length: 60}, (_, i) => brain.pose(16 + i * 16)).at(-1);
+  assert.ok(pose.squint > .4, 'the smile reaches the eyes');
+});
+
+test('Río is drawn to the capybara brief', () => {
+  const {face, eyes, ears, mouth} = rio.geometry;
+  const height = face.bottom - face.top, width = face.right - face.left;
+  assert.ok(height / width >= 1.3, `head longer than it is wide (${(height / width).toFixed(2)})`);
+  assert.ok(eyes.l.y < face.top + height * .35, 'eyes set high');
+  assert.ok(eyes.r.x - eyes.l.x > width * .6, 'eyes set wide apart');
+  assert.ok(eyes.l.rx < sol.geometry.eyes.l.rx * .6 && eyes.l.rx < luna.geometry.eyes.l.rx * .6, 'small eyes');
+  assert.ok(ears.l.x < eyes.l.x && ears.l.y < eyes.l.y, 'ears behind and above the eyes');
+  const markup = rio.svg('t');
+  const ear = markup.match(/data-rig="ear-l">\s*<ellipse[^>]*rx="([\d.]+)" ry="([\d.]+)"/);
+  assert.ok(ear && Number(ear[1]) <= 12 && Number(ear[2]) <= 10, 'small round ears');
+  const rest = mouthPaths(mouth, SHAPES.closed, STILL_POSE.smile);
+  assert.equal(rest.teeth, '', 'no front teeth at rest');
+  assert.doesNotMatch(markup, /incisor/i);
+  assert.match(markup, /data-part="mandarin"/);
 });
 
 // --- The state machine ---

@@ -1,5 +1,5 @@
 // Luna, an Iberian lynx: tawny coat with dark spots, tufted ears, a cream ruff with
-// black-tipped points, olive-gold eyes and a navy scarf.
+// black-tipped points, tilted olive-gold cat eyes with dark lynx liner, and a navy scarf.
 import {brow, eye, mouthInside, mouthLine, wall} from './art-parts.js';
 
 const C = {
@@ -15,13 +15,16 @@ export const luna = {
   id:'luna',
   geometry:{
     head:{x:200, y:290},
-    eyes:{l:{x:160, y:170, rx:23, ry:26}, r:{x:240, y:170, rx:23, ry:26}, look:{x:7, y:6}},
-    brows:{l:{x:158, y:134}, r:{x:242, y:134}},
+    // The head's edges at rest (ears left out), for the mouth-size check.
+    face:{top:76, bottom:292, left:92, right:308},
+    eyes:{l:{x:160, y:170, rx:23, ry:16, shape:'cat', tilt:8, rest:.2, irisR:13.5}, r:{x:240, y:170, rx:23, ry:16, shape:'cat', tilt:8, rest:.2, irisR:13.5}, look:{x:5, y:2.5}},
+    brows:{l:{x:158, y:143}, r:{x:242, y:143}},
     ears:{l:{x:142, y:112}, r:{x:258, y:112}},
-    mouth:{x:200, y:247, width:34, depth:30, smileLift:5, notch:true}
+    mouth:{x:200, y:246, width:50, depth:42, smileLift:6, notch:true, lip:2.8, lipRound:4}
   },
   svg(p) {
     const g = luna.geometry;
+    const eyeStyle = {iris:C.iris, irisShade:C.irisDark, pupilShape:'tall', lid:C.fur, under:C.fur, liner:C.dark, linerWidth:3.4};
     const ear = `
       <path d="M114 134 Q98 82 110 38 Q150 60 174 98 Z" fill="${C.fur}"/>
       <path d="M114 134 Q98 82 110 38" fill="none" stroke="${C.dark}" stroke-width="6" stroke-linecap="round"/>
@@ -57,23 +60,23 @@ export const luna = {
         <ellipse cx="120" cy="196" rx="4.5" ry="3.5" fill="${C.spot}"/><ellipse cx="280" cy="196" rx="4.5" ry="3.5" fill="${C.spot}"/>
         <ellipse cx="108" cy="176" rx="3.5" ry="3" fill="${C.spot}"/><ellipse cx="292" cy="176" rx="3.5" ry="3" fill="${C.spot}"/>
         <g data-rig="face">
-          <ellipse cx="160" cy="172" rx="30" ry="32" fill="${C.cream}"/>
-          <ellipse cx="240" cy="172" rx="30" ry="32" fill="${C.cream}"/>
-          <path d="M132 182 C126 196 118 204 108 208 M268 182 C274 196 282 204 292 208" fill="none" stroke="${C.dark}" stroke-width="4" stroke-linecap="round"/>
-          ${eye(p, 'l', g.eyes.l, {iris:C.iris, irisDark:C.irisDark, lid:C.fur, under:C.cream})}
-          ${eye(p, 'r', g.eyes.r, {iris:C.iris, irisDark:C.irisDark, lid:C.fur, under:C.cream})}
-          ${brow('l', {...g.brows.l, length:32, thickness:7}, C.spot)}
-          ${brow('r', {...g.brows.r, length:32, thickness:7}, C.spot)}
-          <g data-rig="jaw"><path d="M178 252 C180 274 220 274 222 252 C222 262 214 280 200 280 C186 280 178 262 178 252 Z" fill="${C.cream}"/></g>
-          ${mouthInside(p, g.mouth, {inside:'#4b1c1e', tongue:'#e2848a'})}
-          <path d="M200 226 C192 222 166 222 162 236 C160 250 176 256 190 252 C196 251 200 247 200 244 C200 247 204 251 210 252 C224 256 240 250 238 236 C234 222 208 222 200 226 Z" fill="${C.cream}"/>
-          <path d="M168 248 C176 254 188 254 196 249 M232 248 C224 254 212 254 204 249" fill="none" stroke="${C.creamShade}" stroke-width="3" stroke-linecap="round"/>
-          <circle cx="176" cy="236" r="2" fill="${C.spot}"/><circle cx="184" cy="242" r="2" fill="${C.spot}"/><circle cx="172" cy="244" r="2" fill="${C.spot}"/>
-          <circle cx="224" cy="236" r="2" fill="${C.spot}"/><circle cx="216" cy="242" r="2" fill="${C.spot}"/><circle cx="228" cy="244" r="2" fill="${C.spot}"/>
-          <path d="M166 238 L104 226 M166 244 L100 246 M230 238 L296 226 M234 244 L300 246" stroke="#fffaf0" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>
-          <path d="M186 212 Q200 204 214 212 Q213 224 200 232 Q187 224 186 212 Z" fill="${C.nose}"/>
-          <ellipse cx="195" cy="212" rx="5" ry="2.4" fill="${C.noseLight}"/>
-          <path d="M200 232 L200 244" stroke="${C.dark}" stroke-width="2.6" stroke-linecap="round"/>
+          <path d="M136 186 C128 198 118 206 106 210 M264 186 C272 198 282 206 294 210" fill="none" stroke="${C.dark}" stroke-width="4" stroke-linecap="round"/>
+          ${eye(p, 'l', g.eyes.l, eyeStyle)}
+          ${eye(p, 'r', g.eyes.r, eyeStyle)}
+          <path d="M136 172 L128 168 M264 172 L272 168" stroke="${C.dark}" stroke-width="3.2" stroke-linecap="round"/>
+          <path d="M182 178 C184 186 186 196 188 204 M218 178 C216 186 214 196 212 204" fill="none" stroke="${C.dark}" stroke-width="2.6" stroke-linecap="round" opacity=".8"/>
+          ${brow('l', {...g.brows.l, length:30, thickness:6.5}, C.spot)}
+          ${brow('r', {...g.brows.r, length:30, thickness:6.5}, C.spot)}
+          <g data-rig="jaw"><path d="M174 240 C176 264 224 264 226 240 C226 258 216 278 200 280 C184 278 174 258 174 240 Z" fill="${C.cream}"/></g>
+          <path d="M200 224 C192 220 166 220 162 233 C160 245 174 251 188 248 C194 247 198 245 200 242 C202 245 206 247 212 248 C226 251 240 245 238 233 C234 220 208 220 200 224 Z" fill="${C.cream}"/>
+          <path d="M168 244 C176 250 188 250 196 246 M232 244 C224 250 212 250 204 246" fill="none" stroke="${C.creamShade}" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="176" cy="233" r="2" fill="${C.spot}"/><circle cx="184" cy="239" r="2" fill="${C.spot}"/><circle cx="172" cy="241" r="2" fill="${C.spot}"/>
+          <circle cx="224" cy="233" r="2" fill="${C.spot}"/><circle cx="216" cy="239" r="2" fill="${C.spot}"/><circle cx="228" cy="241" r="2" fill="${C.spot}"/>
+          <path d="M166 234 L104 222 M166 240 L100 242 M234 234 L296 222 M234 240 L300 242" stroke="#fffaf0" stroke-width="1.6" stroke-linecap="round" opacity=".9"/>
+          <path d="M200 230 L200 242" stroke="${C.dark}" stroke-width="2.6" stroke-linecap="round"/>
+          ${mouthInside(p, {inside:'#4b1c1e', tongue:'#e2848a', teeth:'#fffaf0', lip:C.dark, tuck:C.nose})}
+          <path d="M186 210 Q200 202 214 210 Q213 222 200 230 Q187 222 186 210 Z" fill="${C.nose}"/>
+          <ellipse cx="195" cy="210" rx="5" ry="2.4" fill="${C.noseLight}"/>
           ${mouthLine(C.dark, 2.8)}
         </g>
       </g>

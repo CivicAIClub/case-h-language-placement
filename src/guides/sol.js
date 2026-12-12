@@ -1,5 +1,6 @@
-// Sol, a griffin: a round crimson eagle head with a gold crest and beak, warm brown
-// eyes in gold rings, and a gold lion's chest between folded crimson wings.
+// Sol, a griffin: a round crimson eagle head with a gold crest and beak, warm amber
+// almond eyes under gold feather brows, and a gold lion's chest between folded crimson
+// wings. The lower beak drops when Sol talks.
 // An original cartoon, drawn face-on. It is not based on any school or team griffin.
 import {brow, eye, mouthInside, mouthLine, wall} from './art-parts.js';
 
@@ -8,7 +9,7 @@ const C = {
   gold:'#e5a630', goldShade:'#bd8320', goldLight:'#f5cd6c',
   cream:'#f8e6bb', creamShade:'#ebcd90',
   beak:'#f2b63e', beakShade:'#cd8b22', beakLight:'#fbd77f',
-  iris:'#7a3f17', irisDark:'#4c240c', dark:'#2b130d',
+  iris:'#b06a1c', irisDark:'#7c4510', dark:'#2b130d',
   wall:'#ebe5da', floor:'#ddd5c6'
 };
 
@@ -30,13 +31,16 @@ export const sol = {
   id:'sol',
   geometry:{
     head:{x:200, y:288},
-    eyes:{l:{x:158, y:166, rx:23, ry:26}, r:{x:242, y:166, rx:23, ry:26}, look:{x:7, y:6}},
-    brows:{l:{x:156, y:128}, r:{x:244, y:128}},
+    // The head's edges at rest (crest left out), for the mouth-size check.
+    face:{top:82, bottom:294, left:96, right:304},
+    eyes:{l:{x:156, y:166, rx:22, ry:17, shape:'almond', tilt:-3, rest:.19, irisR:13}, r:{x:244, y:166, rx:22, ry:17, shape:'almond', tilt:-3, rest:.19, irisR:13}, look:{x:5, y:3}},
+    brows:{l:{x:154, y:136}, r:{x:246, y:136}},
     ears:{l:{x:172, y:96}, r:{x:228, y:96}},
-    mouth:{x:200, y:232, width:50, depth:32, smileLift:4}
+    mouth:{x:200, y:232, width:60, depth:44, smileLift:5, lip:3, lipRound:4}
   },
   svg(p) {
     const g = sol.geometry;
+    const eyeStyle = {iris:C.iris, irisShade:C.irisDark, lid:C.crimson, under:C.crimson, liner:C.dark, linerWidth:3};
     const crest = `
       <path d="M176 100 Q150 76 140 40 Q168 54 188 92 Z" fill="${C.crimson}"/>
       <path d="M148 56 Q143 47 140 40 Q152 46 158 54 Q152 52 148 56 Z" fill="${C.gold}"/>
@@ -68,23 +72,18 @@ export const sol = {
         <path d="M134 110 C152 94 176 88 196 88 C176 96 156 108 142 124 Z" fill="${C.crimsonLight}"/>
         <path d="M290 230 L310 240 L286 248 L298 264 L270 262 C262 272 254 278 246 282 C262 266 276 250 284 232 Z" fill="${C.crimsonDeep}" opacity=".5"/>
         <g data-rig="face">
-          <path d="M120 210 C128 222 140 230 156 234 M280 210 C272 222 260 230 244 234" fill="none" stroke="${C.crimsonShade}" stroke-width="4" stroke-linecap="round"/>
-          <ellipse cx="158" cy="166" rx="30" ry="33" fill="${C.gold}"/>
-          <ellipse cx="242" cy="166" rx="30" ry="33" fill="${C.gold}"/>
-          <path d="M128 172 C130 192 142 200 158 200 C174 200 186 192 188 172 C186 196 174 206 158 206 C142 206 130 196 128 172 Z" fill="${C.goldShade}"/>
-          <path d="M212 172 C214 192 226 200 242 200 C258 200 270 192 272 172 C270 196 258 206 242 206 C226 206 214 196 212 172 Z" fill="${C.goldShade}"/>
-          ${eye(p, 'l', g.eyes.l, {iris:C.iris, irisDark:C.irisDark, lid:C.crimson, under:C.gold})}
-          ${eye(p, 'r', g.eyes.r, {iris:C.iris, irisDark:C.irisDark, lid:C.crimson, under:C.gold})}
-          ${brow('l', {...g.brows.l, length:40, thickness:10, arch:7}, C.goldLight)}
-          ${brow('r', {...g.brows.r, length:40, thickness:10, arch:7}, C.goldLight)}
-          <g data-rig="jaw"><path d="M178 230 C180 258 220 258 222 230 C224 244 214 262 200 264 C186 262 176 244 178 230 Z" fill="${C.beakShade}"/><path d="M186 250 C192 256 208 256 214 250" fill="none" stroke="${C.goldShade}" stroke-width="2" stroke-linecap="round"/></g>
-          ${mouthInside(p, g.mouth, {inside:'#4a1414', tongue:'#e8818a'})}
-          <path d="M166 212 C166 190 234 190 234 212 C234 226 224 234 212 236 C206 237 203 242 200 252 C197 242 194 237 188 236 C176 234 166 226 166 212 Z" fill="${C.beak}"/>
-          <path d="M174 206 C180 194 220 194 226 206 C212 201 188 201 174 206 Z" fill="${C.beakLight}"/>
-          <path d="M168 220 C174 230 182 234 190 235 C195 236 198 242 200 252 C202 242 205 236 210 235 C218 234 226 230 232 220 C226 230 214 233 200 233 C186 233 174 230 168 220 Z" fill="${C.beakShade}"/>
-          <ellipse cx="189" cy="211" rx="3" ry="1.8" transform="rotate(-15 189 211)" fill="${C.beakShade}"/>
-          <ellipse cx="211" cy="211" rx="3" ry="1.8" transform="rotate(15 211 211)" fill="${C.beakShade}"/>
-          ${mouthLine(C.beakShade, 2.6)}
+          <path d="M118 212 C126 226 140 236 158 240 M282 212 C274 226 260 236 242 240" fill="none" stroke="${C.crimsonShade}" stroke-width="4" stroke-linecap="round"/>
+          ${eye(p, 'l', g.eyes.l, eyeStyle)}
+          ${eye(p, 'r', g.eyes.r, eyeStyle)}
+          ${brow('l', {...g.brows.l, length:42, thickness:10, arch:9}, C.gold)}
+          ${brow('r', {...g.brows.r, length:42, thickness:10, arch:9}, C.gold)}
+          <g data-rig="jaw"><path d="M170 226 C172 252 186 266 200 267 C214 266 228 252 230 226 Z" fill="${C.beakShade}"/><path d="M182 252 C190 260 210 260 218 252" fill="none" stroke="${C.goldShade}" stroke-width="2.4" stroke-linecap="round"/></g>
+          <path d="M164 210 C164 186 236 186 236 210 C236 222 230 230 220 232 C212 233 206 235 200 240 C194 235 188 233 180 232 C170 230 164 222 164 210 Z" fill="${C.beak}"/>
+          ${mouthInside(p, {inside:'#4a1414', tongue:'#e8818a', teeth:C.beakLight, lip:C.beakShade, tuck:C.beakShade})}
+          <path d="M172 204 C178 192 222 192 228 204 C214 199 186 199 172 204 Z" fill="${C.beakLight}"/>
+          <ellipse cx="189" cy="210" rx="3" ry="1.8" transform="rotate(-15 189 210)" fill="${C.beakShade}"/>
+          <ellipse cx="211" cy="210" rx="3" ry="1.8" transform="rotate(15 211 210)" fill="${C.beakShade}"/>
+          ${mouthLine(C.beakShade, 2.8)}
         </g>
       </g>
     </g>`;

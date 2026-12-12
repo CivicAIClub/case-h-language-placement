@@ -4,6 +4,7 @@
 // This file has no drawing and no timers. pose(now) is a function of the time it is given,
 // so tests can step through minutes of animation in a few milliseconds. guide.js calls it
 // once per animation frame and hands the result to the drawing.
+import {SHAPES} from './mouth.js';
 
 export const GUIDE_STATES = Object.freeze(['greeting','idle','speaking','listening','thinking','encouraging','goodbye']);
 // Shown while a two-voice listening passage plays: the guide listens along instead of talking.
@@ -26,18 +27,19 @@ const BASE = {smile:.35, brow:0, browL:0, browR:0, browTilt:0, lid:0, squint:0, 
   gazeX:0, gazeY:0, faceX:0, faceY:0, earL:0, earR:0, purse:0};
 export const POSES = Object.freeze({
   idle:        {...BASE},
-  greeting:    {...BASE, smile:1, brow:.9, lid:0, squint:.25, tilt:6, earL:-8, earR:8},
+  greeting:    {...BASE, smile:1, brow:.8, lid:-.12, squint:.5, tilt:6, earL:-8, earR:8},
   speaking:    {...BASE, smile:.3, brow:.15},
   listening:   {...BASE, smile:.42, brow:.35, lean:1, earL:-5, earR:5},
-  thinking:    {...BASE, smile:.12, browL:.55, browR:-.15, lid:.22, tilt:-6, gazeX:.6, gazeY:-.75, faceX:4, faceY:-2, purse:.7},
-  encouraging: {...BASE, smile:1, brow:.45, browTilt:8, squint:.7, lid:.1, tilt:6, lean:.4},
-  goodbye:     {...BASE, smile:1, brow:.5, squint:.8, lid:.18, tilt:-5},
+  thinking:    {...BASE, smile:.12, browL:.55, browR:-.15, lid:.04, tilt:-6, gazeX:.6, gazeY:-.55, faceX:4, faceY:-2, purse:.7},
+  encouraging: {...BASE, smile:1, brow:.5, browTilt:8, squint:.58, lid:-.05, tilt:6, lean:.4},
+  goodbye:     {...BASE, smile:1, brow:.55, squint:.62, lid:0, tilt:-5},
   [LISTENING_ALONG]: {...BASE, smile:.28, brow:.25, lid:.08, tilt:-5, gazeX:-.65, gazeY:.12, faceX:-6, earL:-10, earR:3}
 });
 // The still portrait used when the student's device asks for reduced motion.
 export const STILL_POSE = Object.freeze({...BASE, smile:.4, lid:0, bodyY:0, bodyScale:1, headY:0, headX:0});
 
 const EASE_MS = 170;       // how quickly the face moves into a new state
+const JAW_MS = 60;         // how quickly the head follows the jaw while talking
 const SACCADE_MS = 35;     // eyes jump quickly between points
 const BLINK_MS = 160;
 
@@ -133,6 +135,9 @@ export function createGuideBrain({random = Math.random, reducedMotion = false} =
     const hop = state === 'greeting' ? pulse(now - since, 620) * 10 : 0;
     const level = speech?.level ?? 0;
     const talk = state === 'speaking' ? level : 0;
+    // The head moves with the jaw: it lifts a little and rocks as each syllable opens.
+    const jawTarget = state === 'speaking' && speech?.voiced ? (SHAPES[speech.shape]?.open ?? .4) * (.6 + .4 * level) : 0;
+    current.jaw = (current.jaw ?? 0) + (jawTarget - (current.jaw ?? 0)) * (1 - Math.exp(-dt / JAW_MS));
 
     return {
       state,
@@ -146,8 +151,8 @@ export function createGuideBrain({random = Math.random, reducedMotion = false} =
       gazeY: clamp(current.gazeY + current.glanceY, -1, 1),
       faceX: current.faceX + current.glanceX * 3,
       faceY: current.faceY + current.glanceY * 2 + nod * .35,
-      tilt: current.tilt + tilt + (state === 'speaking' ? Math.sin(now / 900) * 1.6 * (.4 + level) : 0),
-      headY: nod - talk * 2.2,
+      tilt: current.tilt + tilt + (state === 'speaking' ? Math.sin(now / 900) * 1.6 * (.4 + level) + current.jaw * 2.2 * Math.sin(now / 430) : 0),
+      headY: nod - talk * 1.5 - current.jaw * 4.5,
       headX: 0,
       earL: current.earL - (events.earSide < 0 ? flick : 0),
       earR: current.earR + (events.earSide > 0 ? flick : 0),

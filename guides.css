@@ -30,7 +30,7 @@
 .guides-mouth-row{margin-top:14px}
 /* Mouth chart: zoom in on the face so the mouth is easy to compare. */
 .guides-tile--mouth .guides-tile-art{aspect-ratio:1}
-.guides-tile--mouth .guide-art{transform:scale(2.1);transform-origin:50% 56%}
+.guides-tile--mouth .guide-art{transform:scale(1.85);transform-origin:50% 60%}
 .guides-row{display:grid;gap:14px;padding:20px 0 28px;border-bottom:1px solid var(--pf-line-paper)}
 .guides-row-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 18px}
 .guides-row-head .pf-label{color:var(--pf-muted)}

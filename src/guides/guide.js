@@ -12,6 +12,7 @@
 // is paused, stopped, restarted or ends.
 import {LISTENING_ALONG, STILL_POSE, createGuideBrain} from './states.js';
 import {SHAPES, mouthPaths, mouthTarget, restingMouth, stepMouth} from './mouth.js';
+import {lidTravel, lowerLidTravel} from './art-parts.js';
 import {buildTimeline, decodeLoudness, estimatedLoudness, loudnessFromSamples, sampleTimeline} from './timing.js';
 import {CLIP_LOUDNESS} from './voice-manifest.js';
 import {guideById} from './voices.js';
@@ -124,7 +125,7 @@ export function createGuideCore({render = () => {}, clock = () => performance.no
 function createRenderer(svg, art) {
   const find = name => svg.querySelector(`[data-rig="${name}"]`);
   const parts = {};
-  for (const name of ['body','head','face','ear-l','ear-r','brow-l','brow-r','pupil-l','pupil-r','lid-l','lid-r','lowerlid-l','lowerlid-r','jaw','mouth-inner','mouth-clip','mouth-line','tongue','teeth','cheeks']) parts[name] = find(name);
+  for (const name of ['body','head','face','ear-l','ear-r','brow-l','brow-r','pupil-l','pupil-r','lid-l','lid-r','lowerlid-l','lowerlid-r','jaw','mouth-inner','mouth-clip','mouth-line','mouth-lip','mouth-tuck','tongue','teeth','teeth-lower','cheeks']) parts[name] = find(name);
   const written = new WeakMap();
   const set = (node, attribute, value) => {
     if (!node) return;
@@ -147,23 +148,29 @@ function createRenderer(svg, art) {
     for (const side of ['l','r']) {
       const eye = eyes[side], raise = side === 'l' ? pose.browL : pose.browR;
       set(parts['pupil-' + side], 'transform', `translate(${f(pose.gazeX * eyes.look.x)} ${f(pose.gazeY * eyes.look.y)})`);
-      set(parts['lid-' + side], 'transform', `translate(0 ${f(pose.lid * (eye.ry * 2.05 + 2))})`);
-      set(parts['lowerlid-' + side], 'transform', `translate(0 ${f(-pose.squint * eye.ry * 1.05)})`);
+      set(parts['lid-' + side], 'transform', `translate(0 ${f(pose.lid * lidTravel(eye))})`);
+      set(parts['lowerlid-' + side], 'transform', `translate(0 ${f(-pose.squint * lowerLidTravel(eye))})`);
       const b = brows[side];
       set(parts['brow-' + side], 'transform', `translate(0 ${f(-raise * 7)}) rotate(${f((side === 'l' ? -1 : 1) * pose.browTilt)} ${b.x} ${b.y})`);
     }
     const shape = mouthPaths(mouthShape, mouth, pose.smile);
+    const shown = shape.inner ? 'visible' : 'hidden';
     set(parts['mouth-inner'], 'd', shape.inner || 'M0 0');
     set(parts['mouth-clip'], 'd', shape.inner || 'M0 0');
-    set(parts['mouth-inner'], 'visibility', shape.inner ? 'visible' : 'hidden');
+    set(parts['mouth-inner'], 'visibility', shown);
+    set(parts['mouth-lip'], 'd', shape.inner || 'M0 0');
+    set(parts['mouth-lip'], 'visibility', shown);
+    set(parts['mouth-lip'], 'stroke-width', f(shape.lipWidth));
+    set(parts.teeth, 'd', shape.teeth || 'M0 0');
+    set(parts['teeth-lower'], 'd', shape.lower || 'M0 0');
+    set(parts.tongue, 'd', shape.tongue || 'M0 0');
+    set(parts['mouth-tuck'], 'd', shape.tuck || 'M0 0');
     set(parts['mouth-line'], 'd', shape.line);
     set(parts['mouth-line'], 'opacity', f(shape.lineOpacity));
     // The chin drops with the jaw and narrows or widens with the lips, around the mouth's middle.
-    const jawWidth = .75 + .25 * shape.width;
+    const jawWidth = .8 + .2 * shape.width;
     set(parts.jaw, 'transform', `translate(${f(mouthShape.x * (1 - jawWidth))} ${f(shape.jaw)}) scale(${f(jawWidth)} 1)`);
-    set(parts.tongue, 'transform', `translate(0 ${f(shape.jaw * .9 - mouth.tongue * mouthShape.depth * .18)})`);
-    set(parts.teeth, 'opacity', f(Math.min(1, mouth.teeth)));
-    set(parts.cheeks, 'transform', `translate(0 ${f(-pose.smile * 2)})`);
+    set(parts.cheeks, 'transform', `translate(0 ${f(-pose.smile * 2 - pose.squint * 2)})`);
   };
 }
 
@@ -216,7 +223,7 @@ function drawArt(element, guideId) {
 // of mouth drawings; nothing moves.
 export function drawMouthShape(element, guideId, shape) {
   if (!SHAPES[shape]) throw new TypeError('Unknown mouth shape: ' + shape);
-  drawArt(element, guideId).draw({...STILL_POSE, lid:.08}, {...SHAPES[shape]});
+  drawArt(element, guideId).draw({...STILL_POSE}, {...SHAPES[shape]});
 }
 
 // options.reducedMotion: true or false to force it; left out, the device setting decides.
