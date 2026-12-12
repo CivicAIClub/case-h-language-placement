@@ -41,7 +41,7 @@ export function studentWelcome(icon, invitation, publicDemo = false) {
     ${invitation ? `<p class="invited-name">Welcome, ${escape(invitation.learner.name)}.</p>` : ''}
     <h1>Spanish placement</h1>
     <p class="student-lead">${publicDemo ? 'Try a practice conversation in Spanish with Sol. Your recording and answers stay in this browser.' : 'Have a short conversation in Spanish with Sol. It helps your teacher find a class that fits what you already know.'}</p>
-    <div class="welcome-facts"><span>${icon('clock')} Up to 4 minutes</span><span>${icon('mic')} Speaking and listening</span></div>
+    <div class="welcome-facts"><span>${icon('clock')} ${publicDemo ? 'Up to 4 minutes' : '4 minutes to answer, plus listening time'}</span><span>${icon('mic')} Speaking and listening</span></div>
     <button class="stu-primary" data-action="start-intake">Check my devices ${icon('arrow')}</button>
     <a href="/practice.html" class="sample-link">Try an example without recording</a>
     </div><div class="sol-poster"><div class="poster-waves" aria-hidden="true"></div>
@@ -58,7 +58,11 @@ export function studentDeviceCheck(state, icon, resume = false) {
   const ready = state.cameraReady, consent = Boolean(state.studentConsent);
   const heading = resume ? 'Reconnect your devices' : 'Check your devices';
   const start = resume ? 'Resume conversation' : 'Start conversation';
-  return `<section class="student-step"><h1>${heading}</h1><p class="student-lead">${resume ? 'Your earlier answers are saved. Recording starts again when you choose Resume conversation.' : 'Check your sound and camera. You have four minutes of conversation time once you start.'}</p>
+  const guided = state.guided && !state.publicDemo;
+  const lead = resume ? 'Your earlier answers are saved. Recording starts again when you choose Resume conversation.' :
+    guided ? 'You have four minutes to think and answer, plus extra time to listen to Sol.' :
+    'Check your sound and camera. You have four minutes of conversation time once you start.';
+  return `<section class="student-step"><h1>${heading}</h1><p class="student-lead">${lead}</p>
     <div class="device-grid"><div class="device-picture">${state.audioOnly ? '' : '<video id="camera-preview" muted autoplay playsinline aria-label="Your camera preview"></video>'}
       ${state.audioOnly ? `<div class="camera-placeholder">${icon('mic')}<strong>Microphone only</strong><span>Your camera is off.</span></div>` : ready ? '' : `<div class="camera-placeholder">${icon('camera')}<strong>Camera preview</strong><span>Your picture will appear here.</span></div>`}
       <span class="camera-caption"><i class="${ready ? 'ready' : ''}"></i>${ready ? state.audioOnly ? 'Microphone on · preview only' : 'Camera on · preview only' : 'Camera off'}</span></div>
@@ -68,6 +72,10 @@ export function studentDeviceCheck(state, icon, resume = false) {
       ${ready ? `<div class="level-check"><span id="student-mic-meter" aria-hidden="true"><i></i></span><span id="mic-feedback" role="status"></span></div>` : ''}
       ${state.mediaError ? `<p class="stu-warning" role="alert">${escape(state.mediaError)} <a href="/practice.html">Try the example without recording</a></p>` : ''}
       <div class="device-speaker"><h3>Speaker check</h3><button class="stu-link" data-action="play-greeting" aria-pressed="false">${icon('sound')}<span>Play a greeting</span></button></div></div></div>
+    ${guided ? `<div class="record-permission hands-free-choice">
+      <label><input type="checkbox" id="hands-free" aria-describedby="hands-free-help" ${state.handsFree ? 'checked' : ''}><span>Use hands-free mode <span>(optional)</span></span></label>
+      <p id="hands-free-help">After you choose ${start}, Sol plays each question automatically. A long pause starts a countdown to send your answer. Speak again or choose Keep talking to keep your turn.</p>
+    </div>` : ''}
     <div class="record-permission"><label><input type="checkbox" id="record-consent" ${consent ? 'checked' : ''}><span>I agree to record ${state.audioOnly ? 'my voice only' : 'my voice and video'} for this practice interview.</span></label>
     <p>Adults only. Use fictional answers. Anyone with access to the studio ${state.publicDemo ? 'in this browser' : 'on this computer'} can review or delete this recording. Nothing goes to the school.</p></div>
     ${state.storageWarning || state.recordingWarning ? `<p class="stu-warning" role="status">${escape(state.storageWarning || state.recordingWarning)}</p>` : ''}
@@ -76,9 +84,14 @@ export function studentDeviceCheck(state, icon, resume = false) {
     <button class="stu-link" data-action="${resume ? 'open-recovery' : 'nav'}" ${resume ? 'data-id="'+escape(state.recoveryId)+'"' : 'data-route="intake"'}>${resume ? 'Back to saved conversation' : 'Back to welcome'}</button></div></section>`;
 }
 
-export function studentConversation(publicDemo = false, audioOnly = false) {
+export function studentConversation(publicDemo = false, audioOnly = false, guided = false) {
+  const showMode = guided && !publicDemo;
   return `<section class="student-interview"><div class="interview-heading"><div><h1>Conversation with Sol</h1></div>
-    <div class="interview-time"><i class="live-dot"></i> Recording${audioOnly ? ' audio' : ''} <span aria-hidden="true">/</span> <span id="elapsed"></span></div></div>
+    <div class="interview-tools">
+      <div class="interview-time"><i class="live-dot"></i> Recording${audioOnly ? ' audio' : ''} <span aria-hidden="true">/</span> <span id="elapsed"></span></div>
+      ${showMode ? `<button class="turn-mode" type="button" data-action="toggle-hands-free" aria-pressed="false" aria-describedby="turn-mode-help">Hands-free <span aria-hidden="true">Off</span></button>
+        <span id="turn-mode-help" hidden>Sol plays questions automatically and sends your answer after a long pause. Speak again to keep your turn.</span>` : ''}
+    </div></div>
     <div class="student-stage"><div class="question-area"><div class="question-turn" id="question-number"></div>
       <h2 id="student-prompt-title" tabindex="-1" aria-describedby="question-number"></h2>
       <p class="question-instruction"></p>
@@ -88,11 +101,14 @@ export function studentConversation(publicDemo = false, audioOnly = false) {
       <button class="stu-link hearing-issue" data-action="audio-issue" hidden>I can’t hear the passage</button>
       </div><div class="sol-on-call">${sol()}<div class="sol-tag">${soundBars}<span>Sol</span></div>
       ${audioOnly ? '' : '<video id="camera-preview" muted playsinline autoplay aria-label="Your camera preview"></video>'}</div></div>
-    <div class="student-answer"><div><h3>Your answer</h3><p id="answer-guidance" role="status"></p></div>
-      <button class="stu-primary" id="send-reply" data-action="send-reply" aria-describedby="answer-guidance"><span aria-hidden="true"></span><span></span></button></div>
+    <div class="student-answer"><div><h3>Your answer</h3><p id="answer-guidance" role="status" aria-atomic="true"></p></div>
+      <div class="answer-actions">
+        ${showMode ? '<button class="stu-secondary" type="button" data-action="keep-talking" hidden>Keep talking</button>' : ''}
+        <button class="stu-primary" id="send-reply" data-action="send-reply" aria-describedby="answer-guidance"><span aria-hidden="true"></span><span></span></button>
+      </div></div>
     <div class="skip-answer"><span>If this is unfamiliar</span><button class="stu-link" data-action="unknown">I don’t understand</button><button class="stu-link" data-action="not-learned">I haven’t learned this yet</button></div>
     <div class="interview-foot"><span id="recording-durability"></span><span id="save-alert" role="alert" hidden></span><button class="stu-link" data-action="student-finish">Finish early</button></div></section>
-    <dialog id="finish-dialog" class="student-dialog" aria-labelledby="end-title"><h2 id="end-title">Finish your conversation?</h2><p>Recording will stop. <span id="unfinished-answer" hidden>Your current answer will stay on the recording but won’t be submitted as a separate answer. Choose Keep going to submit it first.</span> ${publicDemo ? 'Your practice answers will be saved in this browser.' : 'The answers recorded so far will be saved for faculty review.'}</p>
+    <dialog id="finish-dialog" class="student-dialog" aria-labelledby="end-title"><h2 id="end-title">Finish your conversation?</h2><p>Recording will stop. <span id="unfinished-answer" hidden>Your current answer will stay on the recording but won’t be submitted as a separate answer. Choose Keep talking to submit it first.</span> ${publicDemo ? 'Your practice answers will be saved in this browser.' : 'The answers recorded so far will be saved for faculty review.'}</p>
     <div class="step-actions"><button class="stu-primary" data-action="student-submit">Finish and submit</button><form method="dialog"><button class="stu-secondary" autofocus>Keep talking</button></form></div></dialog>`;
 }
 
@@ -108,34 +124,74 @@ function labelButton(button, symbol, label, icon) {
   setText(button.lastElementChild, label);
 }
 
-function updateStudentAnswer(root, state, {icon, playing, eligible, passage}) {
+function updateStudentAnswer(root, state, {icon, playing, eligible, passage, automatic, phase, busy}) {
   const reply = root.querySelector('#send-reply');
+  const keep = root.querySelector('[data-action="keep-talking"]');
+  const focused = root.ownerDocument?.activeElement;
   let title = 'Your answer';
   let label = state.localSpeechAvailable ? 'Start my answer' : 'Continue after speaking';
-  let guidance;
-  if (state.speechRequest) {
+  let guidance, signal = 'idle';
+  if (state.speechRequest || phase === 'saving') {
+    signal = 'saving';
     label = 'Saving your answer…';
     guidance = 'Your answer is being saved on this computer.';
-  } else if (state.answerCapture) {
-    label = 'Submit my answer';
-    title = state.answerCapture.atLimit ? 'Your answer is ready' : 'Your microphone is listening';
-    guidance = state.answerCapture.atLimit ? 'Your 45-second answer is ready. Select Submit my answer to continue.' :
-      'Speak in Spanish. Select Submit my answer when you’re finished.';
   } else if (playing) {
-    guidance = 'Listen to Sol. You can answer after the audio stops.';
+    signal = 'prompt';
+    guidance = state.handsFree && phase ? 'Listen to Sol. Wait for your turn to speak.' :
+      'Listen to Sol. You can answer after the audio stops.';
   } else if (!eligible) {
     guidance = passage ? 'Play the full passage or read it before answering.' : 'Play or read Sol’s question before answering.';
+  } else if (phase === 'starting') {
+    guidance = 'Getting ready to listen. Wait a moment before speaking.';
+  } else if (state.answerCapture?.atLimit) {
+    title = 'Your answer is ready';
+    label = 'Submit my answer';
+    guidance = 'Your 45-second answer is ready. Select Submit my answer to continue.';
+  } else if (automatic) {
+    label = 'Submit my answer';
+    if (phase === 'pause') {
+      signal = 'pause';
+      title = 'Sending in ' + (state.turnCountdown || 3) + '…';
+      // Announce the action once. The visible countdown changes every second.
+      guidance = 'Speak again or choose Keep talking to stop the countdown.';
+    } else if (phase === 'speaking') {
+      signal = 'speaking';
+      title = 'I can hear you';
+      guidance = 'A long pause starts a countdown. Keep speaking or submit when you’re ready.';
+    } else if (phase === 'quiet') {
+      signal = 'quiet';
+      title = 'Still listening';
+      guidance = 'Try speaking closer to the microphone, or switch to manual controls.';
+    } else {
+      signal = 'listening';
+      title = 'Your turn';
+      guidance = 'Speak in Spanish when you’re ready. Sol is listening.';
+    }
+  } else if (state.answerCapture) {
+    label = 'Submit my answer';
+    title = 'Your microphone is listening';
+    guidance = phase ? 'Submit when you finish speaking. Replaying the question restarts your answer.' :
+      'Speak in Spanish. Select Submit my answer when you’re finished.';
   } else {
     guidance = state.localSpeechAvailable ? 'Select Start my answer when you’re ready to speak.' :
       'Say your answer in Spanish, then continue. Your microphone is recording.';
   }
-  if (state.busy && !state.speechRequest) label = 'Please wait…';
+  if (busy && signal !== 'saving') label = 'Please wait…';
+  if (phase && state.turnHint && !busy && !playing && signal !== 'pause') guidance = state.turnHint;
+  root.querySelector('.student-answer').dataset.signal = signal;
   setText(root.querySelector('.student-answer h3'), title);
   setText(root.querySelector('#answer-guidance'), guidance);
-  labelButton(reply, state.answerCapture ? 'check' : 'mic', label, icon);
-  reply.disabled = playing || !eligible;
-  // The click handler already blocks a busy submission. Keep its button focused while it saves.
-  reply.setAttribute('aria-disabled', String(reply.disabled || state.busy));
+  labelButton(reply, state.answerCapture || automatic ? 'check' : 'mic', label, icon);
+  // The app guards busy submissions. Retain keyboard focus through a save.
+  reply.disabled = playing || !eligible || (busy && focused !== reply);
+  reply.setAttribute('aria-disabled', String(reply.disabled || busy));
+  if (keep) {
+    const wasHidden = keep.hidden;
+    keep.hidden = signal !== 'pause' || busy;
+    // Keep the short cancellation window reachable on small screens and long transcripts.
+    if (wasHidden && !keep.hidden) root.querySelector('.student-answer').scrollIntoView?.({block:'nearest',behavior:'instant'});
+    if (keep.hidden && focused === keep && !reply.disabled) reply.focus({preventScroll:true});
+  }
 }
 
 // Keep the live video, native controls and focus in place while the audio or answer state changes.
@@ -148,7 +204,11 @@ export function updateStudentConversation(root, state, {icon, minsec, playing}) 
   const heard = passage ? prompt.listeningSupport.starts > 0 : state.conditions.localAudioPlayed;
   const visible = studentTextVisible(state);
   const eligible = passage ? readyForListeningReply(prompt) : heard || state.conditions.captionsRevealed;
-  const recording = Boolean(state.answerCapture);
+  const guided = state.guided && !state.publicDemo;
+  const phase = guided ? state.turnPhase || 'idle' : null;
+  const automatic = Boolean(guided && state.handsFree && state.autoCapture);
+  const manualCapture = Boolean(state.answerCapture && !automatic && !guided);
+  const busy = Boolean(state.busy || state.speechRequest || phase === 'starting' || phase === 'saving');
   if (newQuestion) {
     root.dataset.question = key;
     setText(find('#question-number'), 'Question ' + (session.turns.length + 1));
@@ -159,17 +219,26 @@ export function updateStudentConversation(root, state, {icon, minsec, playing}) 
     play.dataset.action = passage ? 'play-listening' : 'student-question';
     read.dataset.action = passage ? 'show-listening-text' : 'show-question';
     find('.hearing-issue').hidden = !passage;
-    const remaining = Math.max(0, session.conditions.maxDurationMs - Math.max(0, (performance.now() - state.started) - (state.speechWaitMs || 0)));
+    const remaining = Math.max(0, Number.isFinite(state.remainingMs) ? state.remainingMs :
+      session.conditions.maxDurationMs - Math.max(0, (performance.now() - state.started) - (state.speechWaitMs || 0)));
     setText(find('#elapsed'), minsec(Math.ceil(remaining / 1000) * 1000) + ' left');
   }
+  const mode = find('[data-action="toggle-hands-free"]');
+  if (mode) {
+    mode.disabled = busy || Boolean(!state.handsFree && state.answerCapture?.atLimit);
+    mode.setAttribute('aria-pressed', String(Boolean(state.handsFree)));
+    setText(mode.lastElementChild, state.handsFree ? 'On' : 'Off');
+  }
   labelButton(play, playing ? 'stop' : 'play', playing ? 'Stop audio' : heard ? 'Listen again' : passage ? 'Play passage and question' : 'Play question', icon);
-  play.disabled = recording || state.busy;
+  play.disabled = busy || manualCapture;
+  read.disabled = busy;
+  find('.hearing-issue').disabled = busy;
   setText(read, (visible ? 'Hide ' : 'Read ') + (passage ? 'passage and question' : 'question'));
   read.setAttribute('aria-expanded', String(visible));
   caption.hidden = !visible;
   find('.sol-on-call').classList.toggle('sol-speaking', playing);
-  updateStudentAnswer(root, state, {icon, playing, eligible, passage});
-  for (const button of root.querySelectorAll('.skip-answer button')) button.disabled = state.busy || recording;
+  updateStudentAnswer(root, state, {icon, playing, eligible, passage, automatic, phase, busy});
+  for (const button of root.querySelectorAll('.skip-answer button')) button.disabled = busy || manualCapture;
   return newQuestion;
 }
 

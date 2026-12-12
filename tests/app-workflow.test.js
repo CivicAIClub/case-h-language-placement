@@ -4,11 +4,12 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {readyForListeningReply} from '../src/listening.js';
 import {unavailableSpeech} from '../src/spoken-evidence.js';
-import {MAX_SPEECH_WAIT_MS, MAX_RECORDING_MS} from '../src/recording-time.js';
+import {MAX_SPEECH_WAIT_MS, MAX_PLAYBACK_MS, clockSnapshot, recordingLimitMs} from '../src/recording-time.js';
 import {STUDENT_ENTRY,referenceFor} from '../src/student-attempt.js';
 import {createVoiceRouting,playStudioClip} from '../src/student-audio.js';
 import {createListeningPlayer} from '../src/listening-player.js';
 import * as domain from '../src/domain.js';
+import {MIN_SPEECH_MS} from '../src/turn-detector.js';
 const source=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
 const guardModule=await import('../src/refresh-guard.js').catch(()=>({}));
 const originalVoice=createVoiceRouting({querySelector:()=>null});
@@ -17,7 +18,7 @@ const code=[
  extract('async function saveSession(','function activeReview('),
  extract('async function refreshSessions(','async function loadRecording('),
  extract('async function navigate(','async function startSession('),
- extract('function runConversationClock(','async function startSession('),
+ extract('function checkpointData(','async function checkpointCurrent('),
  extract('async function startSession(','async function readQuestion('),
  extract('async function readQuestion(','async function sendReply('),
  extract('async function sendReply(','async function completeConversation('),
@@ -28,10 +29,10 @@ function harness({save,list,transcribe,checkpoint=async()=>{},voice=originalVoic
  let tick,clock=0,stops=0;
  const state={route:'setup',mode:'practice',selected:'maya',setupName:'Invented QA',setupCoursework:{years:2,priorCourses:'Spanish 2',highestCourse:'Spanish 2',learningSetting:'Classroom',transcriptSummary:'Invented'},setupDisplay:'text',setupMinutes:'3',sessions:[],serviceReady:true,conditions:{},voiceOn:false};
  const media={recording:false,start(){},async stop(){stops++;return null;}};
- const ctx=vm.createContext({...domain,MAX_SPEECH_WAIT_MS,MAX_RECORDING_MS,readyForListeningReply,unavailableSpeech,transcribeAnswer:transcribe,AbortController,listeningPlayer:player??{stop(){}},structuredClone,console,testState:state,testRepo:{save,list},STUDENT_ENTRY,referenceFor,
+ const ctx=vm.createContext({...domain,MAX_SPEECH_WAIT_MS,MAX_PLAYBACK_MS,clockSnapshot,recordingLimitMs,readyForListeningReply,unavailableSpeech,MIN_SPEECH_MS,guide:{next(){},clear(){},reset(){state.autoCapture=false;}},transcribeAnswer:transcribe,AbortController,listeningPlayer:player??{stop(){}},structuredClone,console,testState:state,testRepo:{save,list},STUDENT_ENTRY,referenceFor,
   voice,playStudioClip,solPlayer:player??{stop(){}},micMeter:{stop(){}},sessionStorage:{setItem(){}},STUDENT_ATTEMPT_KEY:'synthetic',testMedia:media,createRefreshGuard:guardModule.createRefreshGuard,
   recovery:{release:async()=>{}},clearCheckpointTimer:()=>{},checkpointCurrent:checkpoint,scheduleCheckpoint:()=>{},refreshRecoveries:async()=>{},performance:{now:()=>clock},setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{},clearTimeout:()=>{},cancelSpeech:()=>{},releaseMedia:async()=>{},render:()=>{},announce:()=>{},notify:()=>{},speakSpanish:async()=>({spoken:false,reason:'No local voice'}),scenario:()=>({name:'Invented'}),minsec:()=>'',emptyCoursework:()=>({}),$:()=>null,confirm:()=>true,window:{scrollTo(){}}});
- vm.runInContext(`const state=testState,repo=testRepo,media=testMedia;const revisions=new Map(),confirmedSessions=new Map();let saveTail=Promise.resolve(),checkpointTimer;const refreshGuard=createRefreshGuard?.({settle:()=>saveTail,load:()=>repo.list()});${code};globalThis.api={state,refreshGuard,saveSession,refreshSessions,navigate,startSession,sendReply,completeConversation,readQuestion,stopStudioQuestion,playStudentQuestion,handleListening};`,ctx);
+ vm.runInContext(`const state=testState,repo=testRepo,media=testMedia;const revisions=new Map(),confirmedSessions=new Map();let saveTail=Promise.resolve(),checkpointTimer;const refreshGuard=createRefreshGuard?.({settle:()=>saveTail,load:()=>repo.list()});${code};globalThis.api={state,refreshGuard,saveSession,refreshSessions,navigate,startSession,sendReply,completeConversation,readQuestion,stopStudioQuestion,playStudentQuestion,handleListening,checkpointData};`,ctx);
  return {api:ctx.api,state,media,deadline(now=180001){clock=now;return tick();},stops:()=>stops};
 }
 const canonical=s=>({...structuredClone(s),revision:(s.revision||0)+1});
@@ -122,7 +123,7 @@ test('completed local transcription refunds its wait time without shifting recor
  let clock=0,saved,tick;
  const state={route:'setup',mode:'practice',selected:'maya',setupName:'Invented QA',setupDisplay:'text',setupMinutes:'3',sessions:[],serviceReady:true,conditions:{},voiceOn:false};
  const media={recording:true,start(){},async stop(){return null;}};
- const ctx=vm.createContext({...domain,voice:originalVoice,MAX_SPEECH_WAIT_MS,MAX_RECORDING_MS,readyForListeningReply,unavailableSpeech,AbortController,listeningPlayer:{stop(){}},structuredClone,console,testState:state,
+ const ctx=vm.createContext({...domain,voice:originalVoice,MAX_SPEECH_WAIT_MS,MAX_PLAYBACK_MS,clockSnapshot,recordingLimitMs,readyForListeningReply,unavailableSpeech,AbortController,listeningPlayer:{stop(){}},structuredClone,console,testState:state,
   testRepo:{save:async s=>({session:saved=canonical(s)}),list:async()=>[]},testMedia:media,createRefreshGuard:guardModule.createRefreshGuard,
   transcribeAnswer:async()=>{clock+=10000;return {source:'local-whisper',version:1,status:'heard',text:'Me gusta estudiar en casa.'};},
   recovery:{release:async()=>{}},clearCheckpointTimer:()=>{},checkpointCurrent:async()=>{},scheduleCheckpoint:()=>{},refreshRecoveries:async()=>{},
@@ -285,4 +286,49 @@ test('a resumed greeting uses the checkpoint voice and stops before recording ca
  const resuming=ctx.api.resumeConversation();
  assert.equal(clips[1].stopped,true);
  await resuming;
+});
+
+test('the response deadline preserves an automatic turn in progress, never a quiet or explicitly ended answer', async () => {
+  for (const [speechMs,reason,count] of [[1350,'time-limit',1],[0,'time-limit',0],[280,'time-limit',0],[1500,'ended',0]]) {
+    const h=harness({save:async s=>({session:canonical(s)}),list:async()=>[]});
+    await h.api.startSession();
+    Object.assign(h.state,{studentSite:true,guided:true,handsFree:true,autoCapture:true,playbackOffset:0,
+      turnPhase:'pause',answerCapture:{speechMs,cancel(){}},turnCountdown:2});
+    h.state.current.conditions.interviewFlow='guided-v1';
+    h.state.current.conditions.responseMode='recording';
+    if(reason==='time-limit')h.deadline(180000);
+    else await h.api.completeConversation(reason);
+    assert.equal(h.stops(),1,'the recorder stops immediately');
+    await new Promise(resolve=>setImmediate(resolve));
+    assert.equal(h.state.current.turns.length,count);
+    if(count){
+      const turn=h.state.current.turns[0];
+      assert.equal(turn.timing.atDeadline,true);
+      assert.equal(turn.timing.speechMs,speechMs);
+      assert.equal(turn.speech.status,'unavailable');
+      assert.equal(turn.observation.source,'unassessed');
+      assert.equal(turn.endedAtMs,180000);
+    }
+  }
+});
+
+test('the checkpoint preserves actual listening beyond its allowance and never assigns processing to the next response',async()=>{
+  const h=harness({save:async s=>({session:canonical(s)}),list:async()=>[]});
+  await h.api.startSession();
+  Object.assign(h.state,{studentSite:true,guided:true,playbackOffset:162000,questionStartedMs:161000});
+  h.state.conditions.playbackAtStart=151000;
+  h.state.current.conditions.interviewFlow='guided-v1';
+  h.state.current.conditions.responseMode='recording';
+  h.media.recording=true;
+  h.deadline(180000);
+  await h.api.sendReply('send');
+  const turn=h.state.current.turns[0];
+  assert.equal(turn.timing.playbackMs,11000);
+  assert.equal(turn.timing.responseMs,8000);
+  h.state.pendingSpeech={session:h.state.current,atMs:180000,conditions:h.state.conditions};
+  const cp=h.api.checkpointData(187000);
+  assert.equal(cp.playbackMs,150000);
+  assert.equal(cp.conditions.listenedMs,162000);
+  assert.equal(cp.speechWaitMs,7000);
+  assert.equal(cp.questionStartedMs,187000);
 });

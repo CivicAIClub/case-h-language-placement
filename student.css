@@ -110,8 +110,18 @@ html.student-placement {scroll-behavior:auto}
 .record-permission label {display:flex;align-items:flex-start;gap:10px;font-weight:600;line-height:1.4}
 .record-permission input {appearance:auto;width:19px;height:19px;flex-shrink:0;margin:2px 0 0;accent-color:var(--berry)}
 .record-permission p {margin:5px 0 0 29px;max-width:64ch;font-size:.83rem}
+.hands-free-choice {margin-bottom:19px;border:1px solid var(--line);border-radius:12px;background:white;padding:14px 18px}
+.hands-free-choice:has(:checked) {border-color:#b7a4bc;background:#f6f2f7}
+.hands-free-choice label {cursor:pointer}
+.hands-free-choice label span span {font-weight:400;color:var(--mute);font-size:.9rem}
+.hands-free-choice p {max-width:78ch;font-size:.91rem;color:var(--mute)}
 .step-actions {display:flex;align-items:center;flex-wrap:wrap;gap:12px 22px;margin-top:22px}
 .interview-heading {display:flex;align-items:center;justify-content:space-between;gap:15px;margin:4px 0 23px}
+.interview-tools {display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px 20px}
+.student-site .turn-mode {display:inline-flex;align-items:center;gap:10px;font-weight:650;font-size:.88rem;min-height:44px;padding:7px 10px 7px 14px;border:1px solid #c8bdc8;border-radius:9px;background:white;color:var(--berry)}
+.turn-mode span {min-width:2.5rem;padding:3px 6px;background:#efedf0;color:var(--mute);font-size:.8rem;border-radius:5px}
+.turn-mode[aria-pressed="true"] span {background:var(--berry);color:#fff}
+.turn-mode:disabled {opacity:.6}
 .interview-time {display:flex;align-items:center;gap:8px;font-size:.85rem;color:#514754;font-variant-numeric:tabular-nums;white-space:nowrap}
 .live-dot {background:#a83449;width:8px;height:8px}
 .student-stage {display:grid;grid-template-columns:minmax(0,1.6fr) minmax(160px,.8fr);border:1px solid var(--line);overflow:hidden;border-radius:16px;background:white}
@@ -137,9 +147,20 @@ html.student-placement {scroll-behavior:auto}
 @keyframes sol-talk {to{transform:scaleY(.45)}}
 .student-answer {margin-top:17px;background:#f0edf4;border:1px solid #ded9e5;border-radius:12px;padding:23px 26px;display:flex;align-items:center;justify-content:space-between;gap:20px}
 .student-answer h3 {font-size:1.12rem}
+.student-answer[data-signal="listening"],.student-answer[data-signal="speaking"],.student-answer[data-signal="quiet"] {background:#edf5f0;border-color:#c6dcd0;--signal:#28674c}
+.student-answer[data-signal="pause"] {background:#fff4de;border-color:#e4ce9f;--signal:#925319}
+.student-answer[data-signal] h3 {font-variant-numeric:tabular-nums}
+.student-answer:is([data-signal="listening"],[data-signal="speaking"],[data-signal="quiet"],[data-signal="pause"]) h3::before {
+  content:"";display:inline-block;width:10px;height:10px;margin:0 10px 1px 2px;
+  border-radius:50%;border:2px solid var(--signal);vertical-align:middle
+}
+.student-answer[data-signal="speaking"] h3::before {background:var(--signal);box-shadow:0 0 0 4px #d1e9d9}
+.student-answer[data-signal="pause"] h3::before {border-width:0 3px;border-radius:0;height:12px}
+.answer-actions {display:flex;align-items:center;flex-shrink:0;gap:10px;max-width:100%}
+.answer-actions .stu-secondary {white-space:nowrap}
 .student-answer p,.skip-answer,.interview-foot {color:var(--mute);font-size:.89rem}
 .student-answer p {margin-top:3px}
-.student-answer .stu-primary {flex-shrink:0;inline-size:min(15.25rem,100%)}
+.student-answer .stu-primary {flex-shrink:0;inline-size:15.25rem;max-width:100%}
 .skip-answer,.interview-foot {display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:12px 2px}
 .interview-foot {border-top:1px solid var(--line);justify-content:space-between;font-size:.8rem}
 .student-site .interview-foot .stu-link {font-size:.82rem}
@@ -160,12 +181,14 @@ html.student-placement {scroll-behavior:auto}
 .student-dialog form:last-child>.stu-primary {margin-top:22px}
 .student-dialog .student-close {float:right;width:44px;height:44px;font-size:1.7rem;line-height:1}
 @media(hover:hover) and (pointer:fine){
+  .turn-mode:hover:enabled {border-color:var(--berry);background:#f6f1f6}
   .stu-primary:hover:enabled:not([aria-disabled="true"]) {background:var(--berry-dark)}
   .stu-secondary:hover:enabled,.stu-audio:hover:enabled {background:#f6f1f6}
   .stu-link:hover:enabled,.help-trigger:hover {text-decoration:underline;text-underline-offset:3px}
   .student-site .hear-sol:hover {background:rgba(255,255,255,.5)}
 }
 @media(prefers-reduced-motion:no-preference){
+  .student-answer,.hands-free-choice,.turn-mode span {transition:background-color 160ms ease-out,border-color 160ms ease-out}
   [data-press-input="pointer"] .student-site button {transition:transform 120ms var(--press-ease),background-color 120ms var(--press-ease)}
   [data-press-input="pointer"] .student-site button:enabled:not([aria-disabled="true"]):active {transform:scale(.975)}
   [data-press-input="pointer"] :is(.sol-speaking,.sol-poster:has([aria-pressed="true"])) .sol-face b {animation:sol-talk .45s ease-in-out infinite alternate}
@@ -181,6 +204,10 @@ html.student-placement {scroll-behavior:auto}
   }
 }
 @media(min-width:1500px){.welcome-pair{min-height:440px}}
+@media(max-width:960px) {
+  .student-answer .answer-actions .stu-primary {inline-size:auto}
+  .student-answer {gap:16px;padding:19px}
+}
 @media(max-width:760px){
   .school-header-inner,.student-site main {width:calc(100% - 40px)}
   .school-header-inner {min-height:65px}
@@ -197,8 +224,19 @@ html.student-placement {scroll-behavior:auto}
   .sol-signature {padding:10px 14px}
   .device-controls {padding:18px 20px}
   .interview-heading {align-items:flex-start;flex-direction:column;gap:9px}
+  .interview-tools {width:100%;justify-content:space-between}
+  .student-answer {align-items:stretch;flex-direction:column;gap:13px}
+  .answer-actions {display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);width:100%}
+  .answer-actions .stu-secondary {white-space:normal}
+  .answer-actions .stu-primary,.answer-actions .stu-secondary {height:100%;padding:9px 12px}
 }
 @media(max-width:580px){
+  .hands-free-choice {padding:13px 14px;margin-bottom:16px}
+  .hands-free-choice p {font-size:.86rem}
+  .student-site .turn-mode {font-size:.82rem;gap:7px;padding:7px 9px}
+  .turn-mode span {min-width:2rem}
+  .interview-tools {column-gap:10px}
+  .interview-tools .interview-time {font-size:.8rem;gap:5px}
   .school-header-inner,.student-site main {width:calc(100% - 32px)}
   .placement-progress li {font-size:.67rem}
   .placement-progress ol {justify-content:space-between}

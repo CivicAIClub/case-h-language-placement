@@ -1,3 +1,5 @@
+import {createTurnDetector} from './turn-detector.js';
+
 export function answerWav(parts, rate) {
   const samples=new Float32Array(parts.reduce((n,p)=>n+p.length,0));
   let offset=0;
@@ -19,34 +21,104 @@ export function answerWav(parts, rate) {
   return new Blob([buffer],{type:'audio/wav'});
 }
 
-export async function startAnswerCapture(stream, onLimit) {
-  const context=new AudioContext({sampleRate:16000});
-  const parts=[];
-  let node, done, discarded=false, finishing=false, closed=false;
-  const finished=new Promise(resolve=>{done=resolve;});
-  const close=()=>{if(!closed){closed=true;void context.close().catch(()=>{});}};
+export async function startAnswerCapture(stream, onLimit, onActivity) {
+  const tracks = stream?.getAudioTracks?.().filter(track => track.readyState !== 'ended');
+  if (!tracks?.length || !globalThis.AudioContext || !globalThis.AudioWorkletNode || !globalThis.MediaStream) {
+    throw Error('Live answer detection is unavailable. Use the manual recording controls.');
+  }
+  let context;
+  try { context = new AudioContext({sampleRate:16000}); }
+  catch (error) {
+    if (error.name !== 'NotSupportedError') throw error;
+    context = new AudioContext();
+  }
+  const parts = [];
+  let node, source, detector, resolveDone, timer, timeout, failure, result;
+  let discarded = false, finishing = false, closed = false, atLimit = false;
+  const finished = new Promise(resolve => { resolveDone = resolve; });
+  const notify = event => {
+    if (!discarded && !finishing && !closed) onActivity?.(event);
+  };
+  function close() {
+    if (closed) return;
+    closed = true;
+    clearTimeout(timer);
+    clearTimeout(timeout);
+    if (node) {
+      node.onprocessorerror = node.port.onmessage = node.port.onmessageerror = null;
+      node.port.close();
+    }
+    source?.disconnect();
+    // This capture shares the interview's microphone track. Never stop it here.
+    void context.close().catch(()=>{});
+    resolveDone();
+  }
+  function fail() {
+    if (closed) return;
+    failure = Error('Answer capture was interrupted. Continue with the interview recording.');
+    parts.length = 0;
+    close();
+    if (!discarded && !finishing) onActivity?.({type:'error', speechMs:detector.speechMs});
+  }
+  function stop() {
+    if (closed || timeout !== undefined) return;
+    timeout = setTimeout(fail,1500);
+    try { node.port.postMessage('stop'); } catch { fail(); }
+  }
   try {
-    await context.resume();
-    await context.audioWorklet.addModule('/src/answer-processor.js');
-    node=new AudioWorkletNode(context,'habla-answer');
-    const source=context.createMediaStreamSource(new MediaStream(stream.getAudioTracks()));
-    const silence=context.createGain();silence.gain.value=0;
+    // Autoplay policy can leave resume() pending indefinitely. Both setup
+    // steps share a single deadline so manual recording stays available.
+    let setupTimer;
+    const unavailable = new Promise((_,reject) => {
+      setupTimer = setTimeout(()=>reject(Error('Answer detection timed out. Continue with manual recording.')),4000);
+    });
+    try {
+      await Promise.race([context.resume(),unavailable]);
+      await Promise.race([context.audioWorklet.addModule('/src/answer-processor.js'),unavailable]);
+    } finally { clearTimeout(setupTimer); }
+    detector = createTurnDetector(context.sampleRate, notify);
+    node=new AudioWorkletNode(context,'habla-answer',{numberOfInputs:1,numberOfOutputs:0,channelCount:1,channelCountMode:'explicit'});
+    source=context.createMediaStreamSource(new MediaStream(tracks));
+    node.onprocessorerror = node.port.onmessageerror = fail;
     node.port.onmessage=({data})=>{
-      if(data==='done'){done();close();if(!finishing&&!discarded)onLimit?.();}
-      else if(!discarded)parts.push(data);
+      if (discarded || closed) return;
+      if (data === 'done') {
+        atLimit = !finishing;
+        close();
+        if (atLimit) onLimit?.();
+        return;
+      }
+      if (!(data instanceof Float32Array)) { fail(); return; }
+      parts.push(data);
+      detector.push(data);
     };
-    source.connect(node).connect(silence).connect(context.destination);
+    source.connect(node);
+    // The worklet enforces the sample limit. Also stop a stalled input that
+    // is no longer delivering frames (for example after device suspension).
+    timer = setTimeout(stop,45000);
     return {
-      get atLimit(){return closed && !finishing && !discarded;},
+      get atLimit(){return atLimit && !finishing && !discarded;},
+      get speechMs(){return detector.speechMs;},
+      resetInactivity(){if (!closed && !finishing) detector.resetInactivity();},
       async finish(){
         finishing=true;
-        if(!closed)node.port.postMessage('stop');
-        let timer;
-        try {await Promise.race([finished,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Missing end of answer')),1500);})]);}
-        finally {clearTimeout(timer);close();}
-        return answerWav(parts,context.sampleRate);
+        stop();
+        await finished;
+        if(discarded) throw new DOMException('Answer capture cancelled.','AbortError');
+        if(failure) throw failure;
+        result ??= answerWav(parts,context.sampleRate);
+        parts.length=0;
+        return result;
       },
-      cancel(){discarded=true;parts.length=0;done();close();}
+      cancel(){
+        discarded=true;
+        parts.length=0;
+        result=undefined;
+        if (!closed) {
+          try { node.port.postMessage('cancel'); } catch { /* The processor already stopped. */ }
+          close();
+        }
+      }
     };
   } catch(error){close();throw error;}
 }
