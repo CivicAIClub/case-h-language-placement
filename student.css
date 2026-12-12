@@ -364,6 +364,11 @@ html.student-placement{scroll-behavior:auto}
   .question-area{padding:12px 14px}
   .question-area h2{margin-top:2px;font-size:21px}
   .question-instruction{margin:2px 0 6px}
+  /* With captions shown the guide tile is short and the guide small, and the full name plate
+     ("Río · Asking") reached across the guide's mouth. Keep the name and the sound bars; the
+     status word stays for screen readers only. */
+  .call-main:has(.call-captions:not([hidden])) .call-guide-tile>.call-plate{gap:8px;padding:5px 8px 6px}
+  .call-main:has(.call-captions:not([hidden])) .call-guide-tile>.call-plate .call-status>span:not(.sound-bars){position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
   /* Five steps (About you added) still fit on one line at 320 px. */
   .placement-progress li{gap:4px}
   .placement-progress li+li::before{min-width:4px;margin:0 2px 0 0}

@@ -77,6 +77,29 @@ async function captionsOnScreen(page, label) {
   check(where.top >= 0 && (fits || (tooTall && where.top <= 16)), `${label}: at ${size.width}×${size.height} the captions are on screen above the answer block after tapping Read (${where.top} to ${where.bottom}, answer block at ${where.dock}${fits ? '' : ', too tall to fit, so it starts at the top'})`);
 }
 
+// Phone only: the guide's mouth and chin are inside the guide tile, above the docked answer
+// block, and not covered by the guide's name plate or the student's camera inset. On the
+// smallest phone with captions shown, the name plate used to cover the mouth (break pass, round 2).
+async function mouthInView(page, label) {
+  const size = page.viewportSize();
+  if (size.width > PHONE_WIDTH) return;
+  const found = await page.evaluate(() => {
+    const box = el => el && el.getBoundingClientRect();
+    const parts = ['jaw', 'mouth-line', 'mouth-inner'].map(name => box(document.querySelector(`.call-guide [data-rig="${name}"]`))).filter(b => b && b.width && b.height);
+    if (!parts.length) return ['no mouth drawn'];
+    const mouth = {top: Math.min(...parts.map(b => b.top)), bottom: Math.max(...parts.map(b => b.bottom)), left: Math.min(...parts.map(b => b.left)), right: Math.max(...parts.map(b => b.right))};
+    const tile = box(document.querySelector('.call-guide-tile')), dock = box(document.querySelector('.student-answer'));
+    const covers = b => b && b.left < mouth.right && b.right > mouth.left && b.top < mouth.bottom && b.bottom > mouth.top;
+    const problems = [];
+    if (mouth.top < tile.top || mouth.bottom > tile.bottom || mouth.left < tile.left || mouth.right > tile.right) problems.push('mouth outside the guide tile');
+    if (getComputedStyle(document.querySelector('.student-answer')).position === 'fixed' && mouth.bottom > dock.top) problems.push('mouth under the answer block');
+    if (covers(box(document.querySelector('.call-guide-tile > .call-plate')))) problems.push('name plate covers the mouth');
+    if (covers(box(document.querySelector('.call-you-tile')))) problems.push('camera inset covers the mouth');
+    return problems;
+  });
+  check(found.length === 0, `${label}: at ${size.width}×${size.height} the guide's mouth is in view${found.length ? ': ' + found.join('; ') : ''}`);
+}
+
 async function toConversation(page, guideId) {
   await page.goto(base + '/', {waitUntil: 'networkidle'});
   await page.waitForSelector('.guide-option');
@@ -127,6 +150,7 @@ async function answer(page, {shot, listenFully = false, unfamiliar = false, labe
   const asking = await guideState(page);
   check(passage ? asking === 'listening-along' : asking === 'speaking', `${label}: the guide ${passage ? 'listens along to the passage' : 'asks the question out loud'} by itself (${asking})`);
   await controlsOnScreen(page, `${label} while the guide ${passage ? 'plays the passage' : 'asks'}`);
+  await mouthInView(page, `${label} while the guide ${passage ? 'plays the passage' : 'asks'}`);
   if (shot) await page.screenshot({path: out(shot(passage ? 'passage' : 'asking'))});
   if (listenFully && !passage) {
     await page.waitForFunction(() => document.querySelector('#student-play')?.dataset.symbol === 'play', null, {timeout: 20000});
@@ -141,6 +165,7 @@ async function answer(page, {shot, listenFully = false, unfamiliar = false, labe
     await page.waitForSelector('#student-question-text:not([hidden])');
     await captionsOnScreen(page, label);
     await controlsOnScreen(page, `${label} with captions shown`);
+    await mouthInView(page, `${label} with captions shown`);
     if (shot) await page.screenshot({path: out(shot('captions'))});
   }
   if (unfamiliar) {
