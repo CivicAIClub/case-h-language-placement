@@ -6,6 +6,7 @@ export function createRefreshGuard({settle,load}) {
     change(id){generation++;const version=(versions.get(id)||0)+1;versions.set(id,version);dirty.add(id);return version;},
     saved(id,version){if(versions.get(id)===version)dirty.delete(id);},
     forget(id){dirty.delete(id);versions.delete(id);},
+    isDirty(id){return dirty.has(id);},
     get dirty(){return dirty.size>0;},
     async refresh({discard=false}={}){
       await settle();

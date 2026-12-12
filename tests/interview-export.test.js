@@ -32,6 +32,20 @@ test('offline interview ZIP preserves both recovered clips, plain report and an 
   assert.match(out.get('index.html').toString(),/partial capture/);assert.match(out.get('review.txt').toString(),/Final teacher decision: Not recorded/);
   assert.match(out.get('faculty-response.txt').toString(),/Course or further evidence needed:\n\n/);
 });
+test('a resumed interview exports its original video and microphone-only clip with separate offline controls',async()=>{
+  const s=example();
+  const archive=await buildInterviewArchive(s,{getCurrent:async()=>s,getSegment:async(id,attempt,clip)=>
+    new Blob([clip],{type:clip==='one'?'video/mp4':'audio/mp4; codecs=mp4a.40.2'})});
+  const out=unzipStored(Buffer.from(await archive.arrayBuffer()));
+  assert.equal(out.get('clip-01.mp4').toString(),'one');
+  assert.equal(out.get('clip-02.m4a').toString(),'two');
+  const page=out.get('index.html').toString();
+  assert.match(page,/<video [^>]*src="clip-01.mp4"/);
+  assert.match(page,/<audio [^>]*src="clip-02.m4a"/);
+  assert.match(page,/Audio only/);
+  assert.doesNotMatch(page,/autoplay/);
+});
+
 test('offline export holds an incomplete recording, a missing clip or a changed revision',async()=>{
   const s=example(),blob=new Blob(['recorded'],{type:'video/mp4'});
   for(const patch of [{hasRecording:false},{complete:false},{mode:'demo'},{recordingPersistent:false}])assert.equal(canExportInterview({...s,...patch}),false);

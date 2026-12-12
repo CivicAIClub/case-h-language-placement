@@ -1,6 +1,7 @@
 import { mkdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { MAX_RECORDING_MS, recordingLimitMs } from './src/recording-time.js';
 
 export const MAX_CHUNK_BYTES = 8 * 1024 * 1024;
 export const MAX_TOTAL_BYTES = 100 * 1024 * 1024;
@@ -8,13 +9,12 @@ export const MAX_SEGMENTS = 12;
 export const MAX_CHUNKS = 500;
 const MAX_RETIRED_ATTEMPTS = 100;
 const MAX_MANIFEST_BYTES = 2 * 1024 * 1024;
-const MAX_OFFSET_MS = 240000;
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const clone = value => JSON.parse(JSON.stringify(value));
 const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value) &&
   [Object.prototype, null].includes(Object.getPrototypeOf(value));
 const exact = (value, keys) => plain(value) && Object.keys(value).sort().join(',') === [...keys].sort().join(',');
-const offset = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_OFFSET_MS;
+const offset = value => Number.isSafeInteger(value) && value >= 0 && value <= MAX_RECORDING_MS;
 const date = value => typeof value === 'string' && value.length <= 50 && Number.isFinite(Date.parse(value));
 const sha = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 function failure(status, code, message) { return Object.assign(new Error(message), { status, code }); }
@@ -84,7 +84,10 @@ export function createRecordingStore({ directory, readSessions, atomicWrite, rea
     let state;
     try { state = JSON.parse(bytes.toString('utf8')); }
     catch { throw failure(503, 'INVALID_RECOVERY_MANIFEST', 'Recording recovery metadata is damaged. Its file has been preserved; it will not be overwritten.'); }
-    if (!validManifest(state, sid)) throw failure(503, 'INVALID_RECOVERY_MANIFEST', 'Recording recovery metadata is invalid. Its file has been preserved; it will not be overwritten.');
+    if (!validManifest(state, sid) || (state.sessionCreatedAt === session.createdAt &&
+        state.attempt?.segments.at(-1)?.endOffsetMs > recordingLimitMs(session))) {
+      throw failure(503, 'INVALID_RECOVERY_MANIFEST', 'Recording recovery metadata is invalid. Its file has been preserved; it will not be overwritten.');
+    }
     if (writing && state.sessionCreatedAt !== session.createdAt) throw failure(409, 'SESSION_IDENTITY_CHANGED', 'This session was replaced. Its older recording cannot be attached to the new session.');
     return { session, state };
   }
@@ -144,11 +147,20 @@ export function createRecordingStore({ directory, readSessions, atomicWrite, rea
       await persist(state);
       return clone(state.attempt);
     }),
-    getRecovery: safe(async sid => clone((await load(sid)).state.attempt)),
+    getRecovery: safe(async (sid, {verifySealed = false} = {}) => {
+      const {attempt} = (await load(sid)).state;
+      if (verifySealed && attempt) {
+        for (const segment of attempt.segments) {
+          if (segment.state === 'sealed') await verifySegment(sid, attempt.attemptId, segment);
+        }
+      }
+      return clone(attempt);
+    }),
     createSegment: safe(async (sid, aid, segId, options) => {
       checkId(segId);
       if (!exact(options, ['mimeType', 'startOffsetMs']) || !validRecordingMime(options.mimeType) || !offset(options.startOffsetMs)) throw failure(400, 'INVALID_SEGMENT', 'The recording clip format or start time is invalid.');
-      const { state } = await load(sid, true);
+      const { session, state } = await load(sid, true);
+      if (options.startOffsetMs > recordingLimitMs(session)) throw failure(400, 'INVALID_SEGMENT', 'The clip starts after the recording limit.');
       const attempt = active(state, aid);
       const existing = attempt.segments.find(item => item.id === segId);
       if (existing) {
@@ -170,7 +182,8 @@ export function createRecordingStore({ directory, readSessions, atomicWrite, rea
       if (options.buffer.length > MAX_CHUNK_BYTES) throw failure(413, 'CHUNK_TOO_LARGE', 'A recording chunk exceeds the 8 MB saving limit.');
       const buffer = Buffer.from(options.buffer);
       if (digest(buffer) !== options.sha256) throw failure(400, 'CHUNK_HASH_MISMATCH', 'The recording chunk did not match its SHA-256 hash. Retry the original bytes.');
-      const { state } = await load(sid, true);
+      const { session, state } = await load(sid, true);
+      if (options.endOffsetMs > recordingLimitMs(session)) throw failure(400, 'INVALID_CHUNK', 'The chunk ends after the recording limit.');
       const segment = segmentOf(state, aid, segId);
       if (options.mimeType !== segment.mimeType) throw failure(409, 'CHUNK_FORMAT_CONFLICT', 'A clip cannot contain chunks from different media formats.');
       const acknowledgement = { saved: true, index, size: buffer.length, sha256: options.sha256 };
@@ -203,7 +216,8 @@ export function createRecordingStore({ directory, readSessions, atomicWrite, rea
     sealSegment: safe(async (sid, aid, segId, options) => {
       if (!exact(options, ['chunkCount', 'endOffsetMs', 'partial']) || !Number.isSafeInteger(options.chunkCount) || options.chunkCount < 0 || options.chunkCount > MAX_CHUNKS || !offset(options.endOffsetMs) || typeof options.partial !== 'boolean') throw failure(400, 'INVALID_SEAL', 'The clip completion details are invalid.');
       if (!options.chunkCount && !options.partial) throw failure(400, 'EMPTY_COMPLETE_RECORDING', 'An empty clip can only be kept as an interrupted partial clip.');
-      const { state } = await load(sid, true);
+      const { session, state } = await load(sid, true);
+      if (options.endOffsetMs > recordingLimitMs(session)) throw failure(400, 'INVALID_SEAL', 'The clip ends after the recording limit.');
       const segment = segmentOf(state, aid, segId);
       if (segment.chunkCount !== options.chunkCount || options.endOffsetMs < segment.endOffsetMs) throw failure(409, 'SEAL_CONFLICT', 'The clip does not match its submitted chunk count or end time. Retry all missing chunks first.');
       if (segment.state === 'sealed' && (segment.endOffsetMs !== options.endOffsetMs || segment.partial !== options.partial)) throw failure(409, 'SEAL_CONFLICT', 'This clip was already closed with different completion details.');

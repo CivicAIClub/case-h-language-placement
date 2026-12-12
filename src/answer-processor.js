@@ -1,12 +1,19 @@
-// The output is always silent. Only microphone input is copied to the main thread.
+// This node has no audio outputs. Only the capture controller receives samples.
 class AnswerProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
-    this.samples=new Float32Array(2048);
+    this.samples=new Float32Array(Math.round(sampleRate * 0.04));
     this.used=0;
     this.total=0;
     this.finished=false;
-    this.port.onmessage=()=>this.finish();
+    this.port.onmessage=({data})=>{
+      if(data==='stop')this.finish();
+      if(data==='cancel'){
+        this.finished=true;
+        this.samples.fill(0);
+        this.used=0;
+      }
+    };
   }
   flush() {
     if (!this.used) return;

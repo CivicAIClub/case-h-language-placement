@@ -56,3 +56,15 @@
 .staff-invites .button {justify-self:start;margin-top:7px}
 .invitation-handoff {margin:0 0 17px;overflow-wrap:anywhere;font-size:.86rem}
 .invitation-handoff .text-button {margin-left:.65rem}
+
+.recording-container audio {display:block;width:100%;max-width:100%;margin:12px 0}
+.queue-empty {padding:24px;align-self:start}
+.queue-row > span:last-child {min-width:0;overflow-wrap:anywhere}
+.review-section h3:focus-visible,.teacher-decision h3:focus-visible {outline:2px solid var(--forest);outline-offset:4px}
+
+@media (min-height: 540px) {
+  .review-detail .review-jumps {position:sticky;top:0;z-index:3;background:var(--paper,#faf9f6);padding:9px 0;gap:4px 14px}
+  .review-jumps .text-button {min-height:34px;font-size:12px}
+  .review-detail :is(.review-section,.teacher-decision) {scroll-margin-top:86px}
+  .review-detail :is(input,select,button,textarea) {scroll-margin-top:92px}
+}

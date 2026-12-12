@@ -78,7 +78,9 @@ export const PROMPTS = [
 ];
 
 export const PRACTICE_SEQUENCE = ['opening','past-event','past-context','opinion','hypothesis','interpretation','future'];
-export const LISTENING_SEQUENCE = ['opening','listen-garden','listen-story','opinion','hypothesis','listen-viewpoints','future'];
+// Retain the original order for interviews that were started before this change.
+export const LEGACY_LISTENING_SEQUENCE = ['opening','listen-garden','listen-story','opinion','hypothesis','listen-viewpoints','future'];
+export const LISTENING_SEQUENCE = ['opening','listen-garden','past-event','listen-story','opinion','listen-viewpoints','future'];
 
 export function preferredResponse(promptId, scenarioId) {
   const scenario=SCENARIOS.find(s=>s.id===scenarioId) || SCENARIOS[0];

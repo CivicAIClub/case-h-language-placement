@@ -1,3 +1,20 @@
+# December 12, 2026 | Local conversation update
+
+- Both local copies passed 377 tests and all 22 synthetic benchmark cases. Their static bundles matched. A muted browser completed both practice branches and the manual, seven-question interview using a local copy of the static build.
+- Muted Chrome used simulated microphone-only and camera sessions. The full interview tests used scripted transcripts and saved nine answers, including two different follow-ups. A teacher could open the recording after a reload. Silence did not send a reply. Both renewed speech and **Keep talking** cancelled a countdown. Manual submission, replay, passing and recovery remained available.
+- A separate check fed a fictional Spanish recording into the microphone stream and used the installed Whisper model. It recognized “Me gusta jugar al fútbol.” Sol asked about companions and location. The time display stayed at 4:00 during the opening. Reloading and reconnecting preserved the next question, listening time and processing allowance. The final receipt referred to a recording with two clips.
+- Tested brief speech, a blocked audio request, unavailable audio processing and a stopped countdown at narrow mobile widths. Simulated deadline tests covered a final answer, quiet input and an intentional early finish. Browser checks used temporary storage and blocked external requests.
+- This is a local trial. A synthetic voice cannot validate recognition across accents or room noise. Test the pause length and replay allowance with consenting adults. Faculty still need to judge prompt difficulty and placement. No school account, student data, remote model or public release was involved.
+
+## Earlier on December 12 | Student, recovery and faculty checks
+
+The [Case H audit](CASE_H_AUDIT.md) explains the current review limits, pilot prerequisites and remaining questions.
+
+- Ran `npm test` and `npm run evaluate` on the local studio and the feature branch based on club main `00bebae`. Both passed 330 tests and 22 synthetic cases using evaluator `oral-listening-2026-12-12-v4`. The blank human comparison has no reviewed cases.
+- Built the offline packet and static site. Compared both static directories byte for byte. Confirmed that the local service returned the student page, practice, studio, faculty review, student script and packet. Tested the notice and feedback in a fresh browser profile and the offline file.
+- With generated streams and speaker output disabled, exercised a mid-interview reload and faculty checks on the local site. Chrome, Firefox and WebKit completed the browser-only microphone flow. A WebKit failure writing Blobs to IndexedDB was reproduced separately and fixed by storing bytes. Older Blob records are still supported.
+- The earlier local and hosted builds remain separate. This update has not been published. Real hardware, school sign-in, private remote storage, retention and department agreement remain unverified.
+
 # December 7, 2026 | Full-scale audit fixes and verification
 
 A full-scale code, UX, security, deployment, and source audit reconciled Habla against the live Running Document and all non-PII resources provided by Pablo (including visual inspection of the previously unextracted *Senderos 4* and *Senderos 5* syllabus outline images; the 16 real student `JotForm Samples` stayed unopened).

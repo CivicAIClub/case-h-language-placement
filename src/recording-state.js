@@ -1,4 +1,5 @@
 import {retainUnansweredListening} from './listening.js';
+import {activeRecordingMs, conversationLimitMs, recordingLimitMs} from './recording-time.js';
 
 /** Pure recovery decisions: old drafts never replace newer server work. */
 export function recoveryResumeIssue(draft,current){
@@ -10,7 +11,9 @@ export function recoveryResumeIssue(draft,current){
  if(!draft.checkpoint.session.currentPrompt)return 'This recovery checkpoint has no current question. Finish with the saved clips instead of resuming.';
  if(current.complete)return 'This conversation is already finished. Recover its clips without restoring the old answer draft.';
  if(current.revision!==draft.checkpoint.baseRevision)return 'This session changed after the checkpoint. Saved clips can be recovered without overwriting newer work.';
- const elapsed=Math.max(draft.checkpoint.elapsedMs||0,draft.lastDurableMs||0),limit=draft.checkpoint.session.conditions?.maxDurationMs||240000;
+ if(recordingLimitMs(current)!==recordingLimitMs(draft.checkpoint.session))return 'The saved timing rules differ from this interview. Finish with the saved clips.';
+ const elapsed=activeRecordingMs(draft.checkpoint,draft.lastDurableMs),limit=conversationLimitMs(draft.checkpoint.session);
+ if(!Number.isFinite(elapsed))return 'The saved recording time is invalid. Finish with the saved clips.';
  if(elapsed>=limit)return 'The conversation time limit has been reached. Finish with the saved clips.';
  return '';
 }
@@ -22,7 +25,22 @@ export function withRecordingMetadata(session,summary,{finishRecovered=false,che
  next.recordingAttemptId=summary.attemptId;next.recordingSegments=segments;next.hasRecording=segments.length>0;next.recordingPersistent=summary.persistent===true;
  if(segments.length)next.recordingType=segments[0].mimeType;
  next.recordingRecovery={...(next.recordingRecovery||{}),partial:segments.some(s=>s.partial)||finishRecovered,lastDurableMs:summary.lastDurableMs||0};
- if(finishRecovered){if(!next.complete){retainUnansweredListening(next);next.complete=true;next.currentPrompt=null;next.reason='recovered-partial';}next.durationMs=Math.max(next.durationMs||0,checkpoint.elapsedMs||0,summary.lastDurableMs||0);if(checkpoint.draft)next.recordingRecovery.unsubmittedDraft=checkpoint.draft;}
+ if(finishRecovered){
+  if(!next.complete){retainUnansweredListening(next);next.complete=true;next.currentPrompt=null;next.reason='recovered-partial';}
+  next.durationMs=Math.max(next.durationMs||0,checkpoint.elapsedMs||0,summary.lastDurableMs||0);
+  if(checkpoint.draft)next.recordingRecovery.unsubmittedDraft=checkpoint.draft;
+  // A chunk can outlast the last UI checkpoint. Keep only the credits that
+  // were saved and never replace an already finalized timing summary.
+  if(next.conditions?.interviewFlow==='guided-v1' && !next.conditions.timing && checkpoint.session?.conditions?.interviewFlow==='guided-v1'){
+   const responseMs=activeRecordingMs(checkpoint,next.durationMs);
+   if(Number.isFinite(responseMs)){
+    const playbackMs=checkpoint.playbackMs??0;
+    const listened=checkpoint.conditions?.listenedMs;
+    const listenedMs=Number.isSafeInteger(listened)&&listened>=playbackMs&&listened<=next.durationMs?listened:playbackMs;
+    next.conditions.timing={playbackMs,...(listenedMs>playbackMs?{listenedMs}:{}),responseMs,speechWaitMs:checkpoint.speechWaitMs??0};
+   }
+  }
+ }
  return next;
 }
 const stable=value=>JSON.stringify(sortValue(value));

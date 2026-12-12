@@ -7,17 +7,18 @@ function errorWithCode(message, code, cause) {
   return error;
 }
 
-function deviceError(error) {
+function deviceError(error, camera) {
   if (typeof error?.code === 'string' && error.code) return error;
+  const devices = camera ? 'camera and microphone' : 'microphone';
   const known = {
-    NotAllowedError: ['Allow camera and microphone access in this browser, then try again.', 'permission-denied'],
-    PermissionDeniedError: ['Allow camera and microphone access in this browser, then try again.', 'permission-denied'],
-    NotFoundError: ['No microphone or requested camera was found. Connect a device and try again.', 'device-not-found'],
-    NotReadableError: ['The camera or microphone is busy. Close the other app using it and try again.', 'device-busy'],
+    NotAllowedError: [`Allow ${devices} access in this browser, then try again.`, 'permission-denied'],
+    PermissionDeniedError: [`Allow ${devices} access in this browser, then try again.`, 'permission-denied'],
+    NotFoundError: [camera ? 'Check your microphone and camera, or choose audio only.' : 'Connect a microphone and try again.', 'device-not-found'],
+    NotReadableError: [camera ? 'The camera or microphone is busy. Close the other app and try again.' : 'The microphone is busy. Close the other app and try again.', 'device-busy'],
     OverconstrainedError: ['This device cannot provide the requested camera or microphone. Try another device.', 'device-unsupported'],
     SecurityError: ['Device access is blocked. Open this prototype on localhost in a supported browser.', 'device-blocked'],
   };
-  const [message, code] = known[error?.name] || ['The camera or microphone could not open. Check browser permissions and try again.', 'device-failed'];
+  const [message, code] = known[error?.name] || [`Check ${devices} permissions in this browser and try again.`, 'device-failed'];
   return errorWithCode(message, code, error);
 }
 
@@ -73,47 +74,58 @@ export function createMediaController({ onError = () => {}, onState = () => {}, 
     let next;
     try {
       const devices = globalThis.navigator?.mediaDevices;
-      if (!devices?.getUserMedia) throw errorWithCode('Camera and microphone access is unavailable. Use localhost in a supported browser.', 'unsupported');
+      if (!devices?.getUserMedia) throw errorWithCode('Device access is unavailable. Use HTTPS or localhost in a supported browser.', 'unsupported');
       next = await devices.getUserMedia({ audio: true, video: Boolean(camera) });
       if (closed || requestGeneration !== generation) {
         for (const track of next.getTracks()) track.stop();
         throw errorWithCode('Device request cancelled because this media session was closed or replaced.', 'cancelled');
       }
+      // A microphone-only choice must never leave an extra camera track running.
+      if (!camera) for (const track of next.getVideoTracks?.() || []) {
+        track.stop();
+        next.removeTrack?.(track);
+      }
       const hasAudio = next.getAudioTracks?.().some(track => track.readyState === 'live');
       const hasVideo = next.getVideoTracks?.().some(track => track.readyState === 'live');
       if (!hasAudio || (camera && !hasVideo)) {
         for (const track of next.getTracks()) track.stop();
-        throw errorWithCode('The requested microphone or camera did not start. Check the device and try again.', 'device-not-found');
+        throw errorWithCode(camera ? 'The microphone or camera did not start. Check your devices or choose audio only.' : 'The microphone did not start. Check the device and try again.', 'device-not-found');
       }
       input = next;
       for (const track of input.getTracks()) {
-        const listener = () => abortRecording(errorWithCode('The camera or microphone disconnected. Capture stopped; already received recovery chunks are being preserved.', 'device-disconnected'));
+        const listener = () => abortRecording(errorWithCode(`The ${camera ? 'camera or microphone' : 'microphone'} disconnected. Capture stopped. Previously received clips are being preserved.`, 'device-disconnected'));
         track.addEventListener?.('ended', listener);
         trackListeners.push([track, listener]);
       }
       emit({ state: 'ready' });
       return input;
     } catch (cause) {
-      const error = deviceError(cause);
+      const error = deviceError(cause, camera);
       if (error.code !== 'cancelled') report(error);
       throw error;
     }
   }
 
-  function start() {
+  function start({guided = false} = {}) {
     if (active) return true;
     if (operation) throw errorWithCode('Wait for the previous recording to finish saving before starting again.', 'recording-settling');
     if (closed || !input) throw report(errorWithCode('Turn on the camera and microphone before recording.', 'not-ready'));
     const Constructor = globalThis.MediaRecorder;
     if (!Constructor) throw report(errorWithCode('This browser cannot record media. Use a recent supported browser or continue without a recording.', 'recording-unsupported'));
 
-    const video = input.getVideoTracks?.().length > 0;
+    const video = input.getVideoTracks?.().some(track => track.readyState === 'live');
     const types = video
       ? ['video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4']
-      : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      : ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
     const mimeType = types.find(type => Constructor.isTypeSupported?.(type));
     try {
-      recorder = new Constructor(input, mimeType ? { mimeType } : {});
+      const options = mimeType ? { mimeType } : {};
+      // Keep longer guided interviews within the existing recording budget.
+      if (guided) {
+        options.audioBitsPerSecond = 64000;
+        if (video) options.videoBitsPerSecond = 1250000;
+      }
+      recorder = new Constructor(input, options);
     } catch (cause) {
       throw report(errorWithCode('The browser could not start its recorder. Try another browser or continue without recording.', 'recording-unsupported', cause));
     }
@@ -131,7 +143,11 @@ export function createMediaController({ onError = () => {}, onState = () => {}, 
     let resolveResult;
     resultPromise = new Promise(resolve => { resolveResult = resolve; });
     started = now(); ended = null;
-    const recordingType = blob => current.mimeType || blob?.type || mimeType || (video ? 'video/webm' : 'audio/webm');
+    const recordingType = blob => {
+      const type = current.mimeType || blob?.type || mimeType || (video ? 'video/webm' : 'audio/webm');
+      // Some recorders report an audio-only MP4/WebM container as video.
+      return video ? type : type.replace(/^video\//i, 'audio/');
+    };
 
     const cleanup = () => {
       clearTimeout(stopTimer); stopTimer = null;
@@ -168,7 +184,7 @@ export function createMediaController({ onError = () => {}, onState = () => {}, 
       const type = recordingType(chunks[0]);
       const blob = new Blob(chunks, { type });
       if (!blob.size) {
-        fail(errorWithCode('The browser produced an empty recording. No video was saved; try the device check again.', 'empty-recording'));
+        fail(errorWithCode('The browser produced an empty recording. Check your devices and try again.', 'empty-recording'));
         finish(null);
         return;
       }

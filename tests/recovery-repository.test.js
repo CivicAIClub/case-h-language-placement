@@ -29,6 +29,21 @@ test('client and real loopback service agree on chunks, manifests, media and dis
   await repository.seal(session.id, attempt.attemptId, 'clip-one', { chunkCount: 1, endOffsetMs: 2000, partial: true });
   assert.equal((await repository.manifest(session.id)).segments[0].partial, true);
   assert.equal(await (await repository.getSegment(session.id, attempt.attemptId, 'clip-one')).text(), 'invented test bytes');
+  // An interrupted camera recording can resume with only a microphone.
+  let offset = 2000;
+  for (const type of ['audio/webm;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/ogg;codecs=opus']) {
+    const clip = 'audio-' + offset;
+    await repository.openSegment(session.id, attempt.attemptId, {id:clip, mimeType:type, startOffsetMs:offset});
+    const audio = new Blob(['invented test bytes'], {type});
+    offset += 1000;
+    await repository.putChunk(session.id, attempt.attemptId, clip, {...chunk, blob:audio, mimeType:type, endOffsetMs:offset});
+    const seal = {chunkCount:1, endOffsetMs:offset, partial:false};
+    await repository.seal(session.id, attempt.attemptId, clip, seal);
+    await repository.seal(session.id, attempt.attemptId, clip, seal);
+    const archived = await repository.getSegment(session.id, attempt.attemptId, clip);
+    assert.equal(archived.type,type);
+    assert.equal(await archived.text(),'invented test bytes');
+  }
   assert.equal((await repository.getSession(session.id)).revision, saved.session.revision);
   assert.deepEqual(await repository.discard(session.id, attempt.attemptId), { discarded: true });
   assert.equal(await repository.manifest(session.id), null);

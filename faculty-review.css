@@ -11,4 +11,21 @@ label{display:block;font-weight:600;margin:.8rem 0 .2rem}select,textarea{display
 .actions{margin-top:1rem}.comparison{background:#f0f5ed}.transcript p{margin:.55rem 0}.transcript li{margin-bottom:1rem}blockquote{margin:.5rem 0;padding-left:.8rem;border-left:2px solid #86a38b}
 #msg{min-height:1.5em;font-weight:600}.progress{font-size:.92rem;margin-top:.8rem}.fileinput{max-width:100%}.notice{color:#774522}.decision{font-weight:650}.toolbar{margin-top:1.2rem}
 @media(max-width:520px){main{padding-top:1rem}button{min-height:44px}nav{gap:.4rem}nav button{padding:.4rem .65rem}}
-@media print{nav,.tools,.actions,.toolbar,.fileinput,#msg{display:none}main{padding:0}body,section{background:white}section{border:0;padding:0}audio{display:none}}
+main{overflow-wrap:anywhere}select,textarea,button{min-width:0;max-width:100%}blockquote,.case-summary p,.decision{white-space:pre-wrap}
+#packet-heading,#revealed{scroll-margin-top:1.5rem}
+#reason-error{color:#842e17;margin-top:.5rem}.notice:empty,#reason-error:empty{display:none}
+.file-preview{padding:1rem 1.1rem;background:#f0f5ed;border-left:3px solid #537960;margin-top:1rem}
+.file-preview button{margin:.35rem .4rem .1rem 0}
+.case-summary{border-top:1px solid #cfd8cd;margin-top:1.3rem;padding-top:1.3rem}
+.case-summary:last-of-type{margin-bottom:1.25rem}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:.75rem 1.4rem}
+.choices span,.choices strong{display:block}.choices span{font-size:.88rem;color:#526259}
+.summary h4{margin:.8rem 0 .3rem}.summary .empty{margin-top:1.5rem}
+.revisit{font-size:.95rem;padding:.25rem 0;background:none;color:#28533f;border:0;text-decoration:underline;text-underline-offset:3px}
+@media print{
+  nav,.tools,.actions,.toolbar,.fileinput,#msg,.file-preview,.revisit,audio,.notice,.progress{display:none}
+  body{font-size:11pt}main{padding:0}body,section{background:white}section{border:0;padding:0}
+  header{padding:0}header p{display:none}h1{font-size:20pt}h2{font-size:16pt}
+  .case-summary{break-inside:avoid}.summary h4{break-after:avoid}
+  summary{display:none}.choices{grid-template-columns:repeat(auto-fit,minmax(10rem,1fr))}
+}

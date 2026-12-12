@@ -7,6 +7,8 @@ import { normalizeSession } from './src/domain.js';
 import { reviewSessionWrite } from './src/session-write.js';
 import { studentSnapshot } from './src/student-attempt.js';
 import { createRecordingStore } from './recording-store.mjs';
+import { validRecordingMime } from './src/recording-format.js';
+export { validRecordingMime };
 
 export const MAX_RECORDING_BYTES = 100 * 1024 * 1024;
 export const MAX_SESSION_BYTES = 1024 * 1024;
@@ -18,11 +20,6 @@ const backedUp = new Map();
 
 export function validSessionId(value) {
   return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,199}$/.test(value);
-}
-
-export function validRecordingMime(value) {
-  return typeof value === 'string' && value.length <= 200 &&
-    /^(?:video\/(?:webm|mp4|ogg)|audio\/(?:webm|mp4|ogg|wav|x-wav|mpeg))(?:\s*;\s*codecs=(?:[a-z0-9.,_-]+|"[a-z0-9.,_ -]+"))?$/i.test(value);
 }
 
 function failure(status, code, message) {
@@ -205,7 +202,7 @@ export function createLocalStore({ dataDir } = {}) {
         const sessions = await readSessions();
         const index = sessions.findIndex(item => item.id === session.id);
         const saved = await reviewSessionWrite(session, sessions[index], {student,
-          getManifest: () => recovery.getRecovery(session.id),
+          getManifest: () => recovery.getRecovery(session.id, {verifySealed:true}),
           getWholeHash: async () => {
             const recording = await readWholeRecording(session.id);
             return recording && createHash('sha256').update(recording.buffer).digest('hex');

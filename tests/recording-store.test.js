@@ -188,12 +188,26 @@ test('delayed chunks may finish an existing attempt after parent metadata is com
 test('invalid IDs, offsets, empty bytes and oversized chunks are rejected before persistence', async t => {
   const { store } = await begun(t);
   assert.throws(() => store.directoryForSession('../escape'), error => error.status === 400);
-  for (const startOffsetMs of [-1, NaN, 240001, 1.5]) await assert.rejects(store.createSegment('session', 'attempt', 'bad', { mimeType: 'video/webm', startOffsetMs }), error => error.status === 400);
+  for (const startOffsetMs of [-1, NaN, 300001, 1.5]) await assert.rejects(store.createSegment('session', 'attempt', 'bad', { mimeType: 'video/webm', startOffsetMs }), error => error.status === 400);
   await assert.rejects(append(store, 0, '', 0), error => error.status === 400);
   await assert.rejects(append(store, -1, 'bad'), error => error.status === 400);
   const large = Buffer.alloc(MAX_CHUNK_BYTES + 1);
   await assert.rejects(store.appendChunk('session', 'attempt', 'segment', 0, { buffer: large, mimeType: 'video/webm', sha256: hash(large), endOffsetMs: 1000 }), error => error.status === 413);
   assert.equal((await store.getRecovery('session')).segments[0].chunkCount, 0);
+});
+
+test('stored clips preserve wall time through the full local transcription allowance', async t => {
+  const { store, reopen } = await begun(t);
+  await append(store, 0, 'before interruption', 245000);
+  await store.sealSegment('session', 'attempt', 'segment', {chunkCount:1, endOffsetMs:245000, partial:true});
+  await store.createSegment('session', 'attempt', 'resumed', {mimeType:'video/webm', startOffsetMs:245000});
+  const buffer = Buffer.from('after interruption');
+  const part = {buffer, mimeType:'video/webm', sha256:hash(buffer), endOffsetMs:300000};
+  await assert.rejects(store.appendChunk('session', 'attempt', 'resumed', 0, {...part, endOffsetMs:300001}), error => error.status === 400);
+  await store.appendChunk('session', 'attempt', 'resumed', 0, part);
+  await store.sealSegment('session', 'attempt', 'resumed', {chunkCount:1, endOffsetMs:300000, partial:false});
+  const archived = await reopen().getRecovery('session');
+  assert.deepEqual(archived.segments.map(clip => [clip.startOffsetMs, clip.endOffsetMs]), [[0,245000],[245000,300000]]);
 });
 
 test('chunk offsets are monotonic but equal offsets permit split recorder blobs', async t => {
@@ -218,6 +232,7 @@ test('attempt and segment creation retries are exact, with case-safe directory n
 test('manifest corruption and missing or altered acknowledged bytes fail without overwrite', async t => {
   const { store, manifest } = await begun(t);
   await append(store, 0, 'original');
+  await store.sealSegment('session', 'attempt', 'segment', { chunkCount:1, endOffsetMs:1000, partial:false });
   const findChunk = async directory => {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       const filename = path.join(directory, entry.name);
@@ -227,6 +242,7 @@ test('manifest corruption and missing or altered acknowledged bytes fail without
   };
   const chunkFile = await findChunk(store.directoryForSession('session'));
   await writeFile(chunkFile, 'altered!');
+  await assert.rejects(store.getRecovery('session', {verifySealed:true}), error => error.code === 'SAVED_CHUNK_DAMAGED');
   await assert.rejects(store.getSegmentMedia('session', 'attempt', 'segment'), error => error.status === 503);
   await assert.rejects(store.sealSegment('session', 'attempt', 'segment', { chunkCount: 1, endOffsetMs: 1000, partial: false }), error => error.status === 503);
   await assert.rejects(append(store, 0, 'original'), error => error.status === 503);
@@ -265,4 +281,22 @@ test('limits reject additional segments, total bytes and retired attempts withou
   segment.chunkCount = 500;
   await writeFile(manifest(), JSON.stringify(full));
   await assert.rejects(append(store, 500, 'too many', 1000), error => error.status === 413);
+});
+
+test('the local recording service caps actual media offsets using the saved interview mode', async t => {
+  for (const [conditions, limit] of [[{},300000],[{interviewFlow:'guided-v1'},450000]]) {
+    const {store,live,reopen} = await fixture(t);
+    live[0].conditions=conditions;
+    await store.beginRecovery('session',{attemptId:'attempt',sessionCreatedAt:createdAt});
+    const open = startOffsetMs => store.createSegment('session','attempt','segment',{mimeType:'video/webm',startOffsetMs});
+    const seal = endOffsetMs => store.sealSegment('session','attempt','segment',{chunkCount:1,endOffsetMs,partial:false});
+    await assert.rejects(open(limit+1), error=>error.status===400);
+    await open(limit-1000);
+    await assert.rejects(append(store,0,'late',limit+1),error=>error.status===400);
+    await append(store,0,'kept',limit);
+    await assert.rejects(seal(limit+1), error=>error.status===400);
+    await seal(limit);
+    const saved=await reopen().getRecovery('session',{verifySealed:true});
+    assert.equal(saved.segments[0].endOffsetMs,limit);
+  }
 });

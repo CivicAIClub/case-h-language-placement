@@ -1,0 +1,30 @@
+.practice main {padding-top:clamp(22px,4vw,46px)}
+.practice .student-lead {margin:12px 0 24px;max-width:66ch}
+.practice .sol-portrait {width:clamp(100px,13vw,145px);margin:0}
+.practice .stu-audio {inline-size:auto;min-width:min(100%,11rem)}
+.practice .stu-link {text-underline-offset:4px}
+.practice .school-header .stu-link {text-align:right}
+.practice-replies {padding:22px 2px}
+.practice-replies>p {font-size:.93rem;color:var(--mute);margin-top:4px}
+.practice-replies>div {display:grid;gap:9px;margin-top:14px}
+.practice-replies button {
+  min-height:48px;padding:13px 18px;background:white;color:var(--ink);border:1px solid #c8bdc8;
+  border-radius:10px;display:flex;align-items:center;justify-content:space-between;gap:18px;text-align:left
+}
+.practice-replies button::after {content:"";width:9px;height:9px;flex:none;border:solid var(--berry);border-width:2px 2px 0 0;transform:rotate(45deg)}
+.practice-replies button:focus-visible,.practice-replies button:active {background:#f0edf4;border-color:var(--berry)}
+.practice .student-result p+p,.practice .student-result>.stu-link {margin-top:14px}
+.practice #topic,.practice .student-result h1 {scroll-margin-top:52px}
+@media(hover:hover) and (pointer:fine) {
+  .practice-replies button:hover,.practice .stu-secondary:hover {background:#f0edf4;border-color:var(--berry)}
+  .practice .stu-primary:hover {background:var(--berry-dark)}
+}
+@media(max-width:580px) {
+  .practice .school-header-inner {flex-wrap:wrap;gap:0 14px;padding-block:8px}
+  .practice .school-unit {max-width:13ch;line-height:1.2}
+  .practice .school-header .stu-link {font-size:.8rem}
+  .practice .sol-portrait {width:58px}
+  .practice .student-lead {margin:9px 0 16px;font-size:.97rem}
+  .practice-replies {padding:17px 0}
+  .practice-replies button {padding:11px 13px}
+}

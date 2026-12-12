@@ -1,5 +1,6 @@
 import http from 'node:http';
-import {readFile, realpath} from 'node:fs/promises';
+import {constants} from 'node:fs';
+import {lstat, open, readFile, realpath} from 'node:fs/promises';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createLocalStore, validSessionId, validRecordingMime, MAX_RECORDING_BYTES} from './local-store.mjs';
@@ -11,10 +12,51 @@ import {STUDENT_PROMPTS,solAudioUrl} from './src/student-audio.js';
 import {isStudentId} from './src/student-attempt.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
+const voiceEdition = 'elevenlabs-v1';
+const defaultVoicePack = path.join(root,'local-data','voices',voiceEdition);
+const localVoices = new Map([
+  ...['greeting',...STUDENT_PROMPTS.keys()].map(id => ['sol',id]),
+  ...LISTENING_ACTIVITIES.map(({id}) => ['listening',id])
+].map(([kind,id]) => {
+  const filename = `${kind}-${id}.mp3`;
+  return ['/assets/local-voice/'+filename, {id,filename}];
+}));
 const listeningPaths=new Set([...LISTENING_ACTIVITIES.map(activity=>listeningAudioUrl(activity.id)),GARDEN_COMPARISON_AUDIO,...FACULTY_CASES.map(c=>facultyAudioPath(c.id)),...['greeting',...STUDENT_PROMPTS.keys()].map(solAudioUrl)]);
-const facultyFiles=new Set(['/faculty-review.html','/faculty-review.css','/exports/pablo-placement-review.html']);
+const facultyFiles=new Set(['/practice.html','/practice.css','/faculty-review.html','/faculty-review.css','/exports/pablo-placement-review.html']);
 const JSON_LIMIT = 1024 * 1024;
 const mime = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2'};
+
+// Keep private clips outside the static tree. The request never supplies a filename.
+async function voiceDirectory(pack) {
+  try {
+    if (!(await lstat(pack)).isDirectory()) return null;
+    const directory = await realpath(pack);
+    // A symlink in local-data or voices must not move the default pack outside this app.
+    if (pack === defaultVoicePack && directory !== defaultVoicePack) return null;
+    return directory;
+  } catch { return null; }
+}
+
+async function voiceFile(directory, clip, readBytes = false) {
+  if (!directory) return null;
+  let file;
+  try {
+    file = await open(path.join(directory,clip.filename), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const info = await file.stat();
+    if (!info.isFile() || !info.size) return null;
+    return readBytes ? await file.readFile() : clip.id;
+  } catch { return null; }
+  finally { await file?.close(); }
+}
+
+async function withLocalVoices(html, pack) {
+  const directory = await voiceDirectory(pack);
+  if (!directory) return html;
+  const ids = (await Promise.all([...localVoices.values()].map(clip => voiceFile(directory,clip)))).filter(Boolean);
+  if (!ids.length) return html;
+  const tags = `<meta name="habla-voice" content="${voiceEdition}"><meta name="habla-voice-clips" content="${ids.join(',')}">`;
+  return html.toString('utf8').replace('</head>', '  '+tags+'\n</head>');
+}
 
 function sendListeningAudio(req,res,content){
   const size=content.length;
@@ -105,7 +147,8 @@ async function readRecoveryJSON(req) {
   }catch{throw problem(400,'The recovery request is not valid JSON.');}
 }
 
-export function createAppServer({dataDir = path.join(root,'local-data'),speech=createOfflineSpeech({model:process.env.HABLA_WHISPER_MODEL||path.join(dataDir,'models/ggml-base.bin')})} = {}) {
+export function createAppServer({dataDir = path.join(root,'local-data'),voicePackDir = defaultVoicePack,speech=createOfflineSpeech({model:process.env.HABLA_WHISPER_MODEL||path.join(dataDir,'models/ggml-base.bin')})} = {}) {
+  const voicePack = path.resolve(voicePackDir);
   const store = createLocalStore({dataDir});
   const server = http.createServer(async (req,res) => {
     res.setHeader('X-Content-Type-Options','nosniff');
@@ -248,11 +291,19 @@ export function createAppServer({dataDir = path.join(root,'local-data'),speech=c
       }
       if (!allowedMethod(req,res,['GET','HEAD'])) return;
       if (['/','/studio','/studio/'].includes(name)) name = '/index.html';
+      const localClip = localVoices.get(name);
+      if (localClip) {
+        const content = await voiceFile(await voiceDirectory(voicePack), localClip, true);
+        if (!content?.length) throw problem(404,'Not found.');
+        sendListeningAudio(req,res,content);
+        return;
+      }
       if (!facultyFiles.has(name) && !listeningPaths.has(name) && !(/^\/(index\.html|styles\.css|student\.css|src\/[a-z0-9-]+\.js|assets\/[a-z0-9-]+\.(svg|woff2))$/i.test(name))) throw problem(404,'Not found.');
       try {
         const filename = await realpath(path.join(root,name));
         if (!filename.startsWith(root+path.sep)) throw new Error('Outside app');
-        const content = await readFile(filename);
+        let content = await readFile(filename);
+        if (name === '/index.html' || name === '/practice.html') content = await withLocalVoices(content,voicePack);
         if(listeningPaths.has(name)){sendListeningAudio(req,res,content);return;}
         if(name==='/exports/pablo-placement-review.html')res.setHeader('Content-Disposition','attachment; filename="Pablo-Spanish-placement-review.html"');
         res.writeHead(200,{'Content-Type':mime[path.extname(filename)] || 'application/octet-stream'});

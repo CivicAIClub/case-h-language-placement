@@ -72,7 +72,10 @@ function fakeIDB() {
             put: value => request(() => { local.get(name).set(value[schema.keyPath], copy(value)); return value[schema.keyPath]; }),
             add: value => request(() => { const key = value[schema.keyPath]; if (local.get(name).has(key)) throw new Error('Constraint'); local.get(name).set(key, copy(value)); return key; }),
             delete: key => request(() => local.get(name).delete(key)),
-            index: index => ({ getAll: query => request(() => values().filter(value => value[schema.indexes.get(index)] === query)) })
+            index: index => ({
+              getAll: query => request(() => values().filter(value => value[schema.indexes.get(index)] === query)),
+              getAllKeys: query => request(() => values().filter(value => value[schema.indexes.get(index)] === query).map(value => value[schema.keyPath]))
+            })
           };
         };
         data.queue.push(() => {
@@ -281,4 +284,23 @@ test('invalid identifiers and empty/nonmedia payloads never enter durable storag
   await assert.rejects(journal.appendChunk('session-one', 'segment-one', { ...await chunk(), blob: new Blob([]) }), /empty|size|chunk/i);
   await assert.rejects(journal.appendChunk('session-one', 'segment-one', { ...await chunk(), mimeType: 'text/html' }), /media|type/i);
   assert.equal((await journal.get('session-one')).totalBytes, 0);
+});
+
+test('guided journals preserve playback credit and reject overlapping allowances or a different timing mode', async () => {
+  const journal=createRecoveryJournal({indexedDB:fakeIDB(), ownerId:'owner-a'});
+  const draft=fixture();
+  draft.checkpoint.session.conditions={interviewFlow:'guided-v1'};
+  draft.checkpoint.playbackMs=3000;
+  await journal.create(draft);
+  await assert.rejects(journal.update(draft.id,d=>{d.checkpoint.speechWaitMs=1001;}),/time/);
+  await assert.rejects(journal.update(draft.id,d=>{delete d.checkpoint.session.conditions.interviewFlow;}),/timing/);
+  await journal.appendChunk(draft.id,'segment-one',await chunk('saved',0,420000));
+  await assert.rejects(journal.appendChunk(draft.id,'segment-one',await chunk('too late',1,450001)),/limit/);
+  const stored=await journal.get(draft.id);
+  assert.equal(stored.checkpoint.playbackMs,3000);
+  assert.equal(stored.lastDurableMs,420000);
+  assert.equal(stored.segments[0].chunkCount,1);
+  const old=fixture('session-two');
+  await journal.create(old);
+  await assert.rejects(journal.appendChunk(old.id,'segment-one',await chunk('too late',0,300001)),/limit/);
 });

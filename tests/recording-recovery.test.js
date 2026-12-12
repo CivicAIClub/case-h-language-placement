@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRecordingRecovery } from '../src/recording-recovery.js';
 import { createRecoveryRepository } from '../src/recovery-repository.js';
+import { recoveryResumeIssue } from '../src/recording-state.js';
 
 const copy = value => structuredClone(value);
 function fixture() {
@@ -48,6 +49,37 @@ function memoryService() {
 function harness() { const journal = memoryJournal(), service = memoryService(), errors = []; let counter = 0; const recovery = createRecordingRecovery({ journal, service, heartbeatMs: 0, idFactory: prefix => `${prefix}-${++counter}`, onError: error => errors.push(error) }); return { recovery, journal, service, errors }; }
 const chunk = (text = 'chunk', elapsedMs = 1000, index = 0) => ({ blob: new Blob([text], { type: 'video/webm' }), mimeType: 'video/webm', elapsedMs, index });
 
+test('a transcription wait survives recovery without shifting media offsets or extending active time twice', async () => {
+  const { recovery } = harness(), { session, checkpoint } = fixture();
+  session.conditions = {maxDurationMs:240000};
+  await recovery.begin(session, {...checkpoint, elapsedMs:0, questionStartedMs:0});
+  await recovery.checkpoint({...checkpoint, elapsedMs:241000, questionStartedMs:240500, speechWaitMs:10000});
+  await recovery.onChunk(chunk('first', 245000));
+  await recovery.finish({partial:true});
+  await recovery.release();
+  const draft = await recovery.get(session.id);
+  assert.equal(recoveryResumeIssue(draft, session), '');
+  const resumed = await recovery.resume(draft, session);
+  assert.equal(resumed.checkpoint.speechWaitMs, 10000);
+  assert.equal(resumed.checkpoint.questionStartedMs, 240500);
+  assert.equal(resumed.segments.at(-1).startOffsetMs, 245000);
+  await recovery.onChunk(chunk('last', 5000));
+  const finished = await recovery.finish({partial:true});
+  assert.equal(finished.segments.at(-1).endOffsetMs, 250000);
+  await recovery.release();
+  assert.match(recoveryResumeIssue(await recovery.get(session.id), session), /time limit/);
+  await assert.rejects(recovery.resume(session.id, session), /time limit/);
+});
+
+test('recovery rejects negative, excessive, fractional and future transcription waits', async () => {
+  const { recovery } = harness(), { session, checkpoint } = fixture();
+  for (const speechWaitMs of [-1, 0.5, 1501, '1000', null, 60001]) {
+    const invalid = {...checkpoint, elapsedMs:speechWaitMs === 60001 ? 120000 : checkpoint.elapsedMs, speechWaitMs};
+    await assert.rejects(recovery.begin(session, invalid), error => error.code === 'RECOVERY_INVALID');
+  }
+  assert.equal(await recovery.get(session.id), null);
+});
+
 test('begin durably preserves an exact checkpoint separately from submitted turns', async () => {
   const { recovery } = harness(), { session, checkpoint } = fixture();
   const summary = await recovery.begin(session, checkpoint);
@@ -76,12 +108,14 @@ test('chunks receive active-time offsets and finish retains the journal until me
 
 test('a browser-only archive keeps interrupted bytes until a sealed clip is committed and can be retried', async () => {
   const {recovery, service} = harness(), {session, checkpoint} = fixture();
-  let fail = true, stored = null, attempts = 0;
+  let fail = true, stored = null, attempts = 0, archivedBlob = null;
   service.manifest = async () => stored;
+  service.getSegment = async () => archivedBlob;
   service.archiveSegment = async (draft, segment, chunks) => {
     attempts++;
     if (fail) throw Error('Browser storage temporarily full');
-    assert.equal(await new Blob(chunks.map(part => part.blob)).text(), 'firstsecond');
+    archivedBlob = new Blob(chunks.map(part => part.blob));
+    assert.equal(await archivedBlob.text(), 'firstsecond');
     stored = {attemptId:draft.attemptId, sessionCreatedAt:draft.sessionCreatedAt, segments:[{...segment,
       chunks:chunks.map(part => ({index:part.index, size:part.blob.size, sha256:part.sha256, endOffsetMs:part.endOffsetMs}))}]};
   };
@@ -98,6 +132,11 @@ test('a browser-only archive keeps interrupted bytes until a sealed clip is comm
   assert.equal(saved.pendingChunks, 0);
   assert.equal(service.uploads.length, 0);
   service.session = {...session, complete:true, recordingAttemptId:saved.attemptId, recordingSegments:saved.segments};
+  archivedBlob = new Blob(['othersecond']);
+  await assert.rejects(recovery.confirmCommitted(session.id, service.session), /verification/);
+  assert.equal(await (await recovery.getLocalSegment(session.id, saved.segments[0].id)).text(), 'firstsecond');
+  await recovery.retry(session.id);
+  assert.equal(await archivedBlob.text(), 'firstsecond');
   await recovery.confirmCommitted(session.id, service.session);
   assert.equal(await recovery.get(session.id), null);
   await recovery.release();
@@ -206,6 +245,30 @@ test('a partially committed large event keeps a conservative durable time and of
   await recovery.finish({ partial: true }); await recovery.release();
 });
 
+test('a sealed manifest cannot authorize cleanup after archived recording bytes are lost', async () => {
+  const { recovery, service } = harness(), { session, checkpoint } = fixture();
+  await recovery.begin(session, checkpoint); await recovery.onChunk(chunk()); const summary = await recovery.finish();
+  service.session = { ...session, complete:true, revision:3, recordingAttemptId:summary.attemptId, recordingSegments:summary.segments };
+  service.seal = async () => { throw new Error('Missing saved recording chunk'); };
+  await assert.rejects(recovery.confirmCommitted(session.id, service.session), /Missing/);
+  assert.ok(await recovery.get(session.id));
+  await recovery.release();
+});
+
+test('a checkpoint changed by another tab during confirmation is kept', async () => {
+  const { recovery, service, journal } = harness(), { session, checkpoint } = fixture();
+  await recovery.begin(session, checkpoint); await recovery.onChunk(chunk()); const summary = await recovery.finish();
+  service.session = { ...session, complete:true, revision:3, recordingAttemptId:summary.attemptId, recordingSegments:summary.segments };
+  const claim = journal.claim.bind(journal);
+  journal.claim = async id => {
+    await journal.update(id, record => { record.checkpoint.draft = 'New answer'; return record; });
+    return claim(id);
+  };
+  await assert.rejects(recovery.confirmCommitted(session.id, service.session), /changed/);
+  assert.equal((await recovery.get(session.id)).checkpoint.draft, 'New answer');
+  await recovery.release();
+});
+
 test('cleanup preserves the browser journal if the service manifest has disappeared', async () => {
   const { recovery, service } = harness(), { session, checkpoint } = fixture();
   await recovery.begin(session, checkpoint); await recovery.onChunk(chunk()); const summary = await recovery.finish();
@@ -305,4 +368,41 @@ test('a checkpoint with no current question stays recoverable without starting a
   assert.deepEqual((await recovery.get(session.id)).checkpoint, interrupted.checkpoint);
   assert.equal((await recovery.get(session.id)).segments.length, 1);
   await recovery.release();
+});
+
+test('resuming a guided recording restores both credits and starts the next clip at its durable offset', async () => {
+  const {recovery} = harness(), {session,checkpoint} = fixture();
+  session.conditions = {interviewFlow:'guided-v1',maxDurationMs:240000};
+  await recovery.begin(session, {...checkpoint,elapsedMs:0,questionStartedMs:0});
+  await recovery.checkpoint({...checkpoint, elapsedMs:411000, questionStartedMs:408000, speechWaitMs:50000, playbackMs:150000});
+  await recovery.onChunk(chunk('before', 420000));
+  await recovery.finish({partial:true});
+  await recovery.release();
+  const draft = await recovery.get(session.id);
+  assert.equal(recoveryResumeIssue(draft,session),'');
+  const legacy = {...session,conditions:{}};
+  assert.match(recoveryResumeIssue(draft,legacy),/timing rules/);
+  await assert.rejects(recovery.resume(session.id,legacy),/does not match/);
+  const continued = await recovery.resume(session.id,session);
+  assert.equal(continued.checkpoint.speechWaitMs,50000);
+  assert.equal(continued.checkpoint.playbackMs,150000);
+  assert.equal(continued.checkpoint.questionStartedMs,408000);
+  assert.equal(continued.segments.at(-1).startOffsetMs,420000);
+  await recovery.onChunk(chunk('after',20000));
+  const final = await recovery.finish({partial:true});
+  assert.equal(final.segments.at(-1).endOffsetMs,440000);
+  await recovery.release();
+  await assert.rejects(recovery.resume(session.id,session),/time limit/);
+});
+
+test('a delayed final recorder callback cannot exceed the hard limit for its interview version', async () => {
+  for(const [conditions,limit] of [[{},300000],[{interviewFlow:'guided-v1'},450000]]) {
+    const {recovery} = harness(), {session,checkpoint} = fixture();
+    session.conditions = conditions;
+    await recovery.begin(session, {...checkpoint,elapsedMs:0,questionStartedMs:0});
+    await recovery.onChunk(chunk('late callback',limit+1500));
+    const final = await recovery.finish();
+    assert.equal(final.segments[0].endOffsetMs,limit);
+    await recovery.release();
+  }
 });
