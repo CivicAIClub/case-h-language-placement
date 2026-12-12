@@ -1,7 +1,7 @@
 import {PROMPTS} from './examples.js';
-import {listeningActivity, listeningAudioUrl} from './listening.js';
+import {listeningActivity} from './listening.js';
 import {createListeningPlayer} from './listening-player.js';
-import {solAudioUrl} from './student-audio.js';
+import {createVoiceRouting} from './student-audio.js';
 
 // Use the authored conversation branches directly. No attempt or student record is created.
 const topics = {
@@ -12,6 +12,7 @@ const topics = {
 
 export function mountPractice(doc, player = createListeningPlayer()) {
   const find = selector => doc.querySelector(selector);
+  const voice = createVoiceRouting(doc);
   const play = find('#play'), read = find('#read'), script = find('#script');
   const choices = find('#choices'), guidance = find('#guidance'), topic = find('#topic');
   let step = 0, prompt, passage, ready, played, failed;
@@ -90,7 +91,7 @@ export function mountPractice(doc, player = createListeningPlayer()) {
       player.stop();
     } else {
       failed = false;
-      const url = passage ? listeningAudioUrl(passage.id) : solAudioUrl(prompt.id);
+      const url = voice.url(passage?.id ?? prompt.id);
       player.play(url, event => {
         if (event === 'start') played = true;
         if (event === 'complete') ready = true;

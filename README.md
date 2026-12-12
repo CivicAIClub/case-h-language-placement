@@ -76,6 +76,12 @@ Local recordings and demonstration sessions are written to gitignored `local-dat
 
 Use the placement reference on the receipt to find the matching interview in Teacher review. The [December 12 audit](CASE_H_AUDIT.md) covers the device and recovery checks, evaluation limits and remaining pilot decisions.
 
+### Optional local Spanish voices
+
+The local server looks in `local-data/voices/elevenlabs-v1/` for a greeting and twelve questions named `sol-<prompt-id>.mp3` (use `greeting` for the welcome), plus `listening-garden-v1.mp3`, `listening-bread-v1.mp3` and `listening-voices-v1.mp3`. Each passage includes its final question. Use only the original fictional scripts and keep the files private. No student answers go to a voice service. The site works with its bundled recordings when the optional files are absent.
+
+A new interview saves which version it uses. Keep these files unchanged for review. Give a revised set a new version. The student site, practice and faculty listening guide use local files. The static build and offline faculty packet exclude this set. No account or key is needed to play them.
+
 ### Test and evaluate
 
 ```sh

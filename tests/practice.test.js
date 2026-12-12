@@ -9,7 +9,7 @@ import {mountPractice} from '../src/practice.js';
 const prompt = id => PROMPTS.find(item => item.id === id);
 
 // Exercise the actual event handlers without opening devices or playing sound.
-function walkthrough() {
+function walkthrough(meta = {}) {
   let focused;
   function element() {
     const listeners = {};
@@ -30,6 +30,7 @@ function walkthrough() {
     return elements.get(selector);
   }
   const events = {}, audio = [];
+  for (const [name, content] of Object.entries(meta)) get('meta[name="' + name + '"]').content = content;
   const player = createListeningPlayer(url => {
     const clip = {url, play() { audio.push(this); }, pause() { this.paused = true; }};
     return clip;
@@ -125,4 +126,17 @@ test('stopping early keeps choices closed and playback errors open a usable tran
   assert.equal(get('#choices').hidden, false);
   assert.equal(get('#read')['aria-expanded'], 'true');
   assert.match(get('#guidance').textContent, /couldn’t play/);
+});
+
+test('practice uses only advertised local files, including the original fallback for missing prompts', () => {
+  const {get, audio, choose} = walkthrough({'habla-voice':'elevenlabs-v1', 'habla-voice-clips':'opening, garden-v1'});
+  assert.equal(audio.length, 0);
+  for (const expected of ['/assets/local-voice/sol-opening.mp3', '/assets/sol-past-event-v1.mp3',
+    '/assets/local-voice/listening-garden-v1.mp3']) {
+    get('#play').click();
+    const clip = audio.at(-1);
+    assert.equal(clip.url, expected);
+    clip.onplaying();clip.onended();
+    choose(0);
+  }
 });

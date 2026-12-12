@@ -6,9 +6,12 @@ import {readyForListeningReply} from '../src/listening.js';
 import {unavailableSpeech} from '../src/spoken-evidence.js';
 import {MAX_SPEECH_WAIT_MS, MAX_RECORDING_MS} from '../src/recording-time.js';
 import {STUDENT_ENTRY,referenceFor} from '../src/student-attempt.js';
+import {createVoiceRouting,playStudioClip} from '../src/student-audio.js';
+import {createListeningPlayer} from '../src/listening-player.js';
 import * as domain from '../src/domain.js';
 const source=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
 const guardModule=await import('../src/refresh-guard.js').catch(()=>({}));
+const originalVoice=createVoiceRouting({querySelector:()=>null});
 const extract=(start,end)=>source.slice(source.indexOf(start),source.indexOf(end,source.indexOf(start)));
 const code=[
  extract('async function saveSession(','function activeReview('),
@@ -18,16 +21,17 @@ const code=[
  extract('async function startSession(','async function readQuestion('),
  extract('async function readQuestion(','async function sendReply('),
  extract('async function sendReply(','async function completeConversation('),
- extract('async function completeConversation(','function downloadText(')
+ extract('async function completeConversation(','function downloadText('),
+ extract('function playGreeting(','async function restoreStudentAttempt(')
 ].join('\n');
-function harness({save,list,transcribe,checkpoint=async()=>{}}){
+function harness({save,list,transcribe,checkpoint=async()=>{},voice=originalVoice,player}){
  let tick,clock=0,stops=0;
  const state={route:'setup',mode:'practice',selected:'maya',setupName:'Invented QA',setupCoursework:{years:2,priorCourses:'Spanish 2',highestCourse:'Spanish 2',learningSetting:'Classroom',transcriptSummary:'Invented'},setupDisplay:'text',setupMinutes:'3',sessions:[],serviceReady:true,conditions:{},voiceOn:false};
  const media={recording:false,start(){},async stop(){stops++;return null;}};
- const ctx=vm.createContext({...domain,MAX_SPEECH_WAIT_MS,MAX_RECORDING_MS,readyForListeningReply,unavailableSpeech,transcribeAnswer:transcribe,AbortController,listeningPlayer:{stop(){}},structuredClone,console,testState:state,testRepo:{save,list},STUDENT_ENTRY,referenceFor,
-  solPlayer:{stop(){}},micMeter:{stop(){}},sessionStorage:{setItem(){}},STUDENT_ATTEMPT_KEY:'synthetic',testMedia:media,createRefreshGuard:guardModule.createRefreshGuard,
+ const ctx=vm.createContext({...domain,MAX_SPEECH_WAIT_MS,MAX_RECORDING_MS,readyForListeningReply,unavailableSpeech,transcribeAnswer:transcribe,AbortController,listeningPlayer:player??{stop(){}},structuredClone,console,testState:state,testRepo:{save,list},STUDENT_ENTRY,referenceFor,
+  voice,playStudioClip,solPlayer:player??{stop(){}},micMeter:{stop(){}},sessionStorage:{setItem(){}},STUDENT_ATTEMPT_KEY:'synthetic',testMedia:media,createRefreshGuard:guardModule.createRefreshGuard,
   recovery:{release:async()=>{}},clearCheckpointTimer:()=>{},checkpointCurrent:checkpoint,scheduleCheckpoint:()=>{},refreshRecoveries:async()=>{},performance:{now:()=>clock},setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{},clearTimeout:()=>{},cancelSpeech:()=>{},releaseMedia:async()=>{},render:()=>{},announce:()=>{},notify:()=>{},speakSpanish:async()=>({spoken:false,reason:'No local voice'}),scenario:()=>({name:'Invented'}),minsec:()=>'',emptyCoursework:()=>({}),$:()=>null,confirm:()=>true,window:{scrollTo(){}}});
- vm.runInContext(`const state=testState,repo=testRepo,media=testMedia;const revisions=new Map(),confirmedSessions=new Map();let saveTail=Promise.resolve(),checkpointTimer;const refreshGuard=createRefreshGuard?.({settle:()=>saveTail,load:()=>repo.list()});${code};globalThis.api={state,refreshGuard,saveSession,refreshSessions,navigate,startSession,sendReply,completeConversation,readQuestion};`,ctx);
+ vm.runInContext(`const state=testState,repo=testRepo,media=testMedia;const revisions=new Map(),confirmedSessions=new Map();let saveTail=Promise.resolve(),checkpointTimer;const refreshGuard=createRefreshGuard?.({settle:()=>saveTail,load:()=>repo.list()});${code};globalThis.api={state,refreshGuard,saveSession,refreshSessions,navigate,startSession,sendReply,completeConversation,readQuestion,stopStudioQuestion,playStudentQuestion,handleListening};`,ctx);
  return {api:ctx.api,state,media,deadline(now=180001){clock=now;return tick();},stops:()=>stops};
 }
 const canonical=s=>({...structuredClone(s),revision:(s.revision||0)+1});
@@ -118,7 +122,7 @@ test('completed local transcription refunds its wait time without shifting recor
  let clock=0,saved,tick;
  const state={route:'setup',mode:'practice',selected:'maya',setupName:'Invented QA',setupDisplay:'text',setupMinutes:'3',sessions:[],serviceReady:true,conditions:{},voiceOn:false};
  const media={recording:true,start(){},async stop(){return null;}};
- const ctx=vm.createContext({...domain,MAX_SPEECH_WAIT_MS,MAX_RECORDING_MS,readyForListeningReply,unavailableSpeech,AbortController,listeningPlayer:{stop(){}},structuredClone,console,testState:state,
+ const ctx=vm.createContext({...domain,voice:originalVoice,MAX_SPEECH_WAIT_MS,MAX_RECORDING_MS,readyForListeningReply,unavailableSpeech,AbortController,listeningPlayer:{stop(){}},structuredClone,console,testState:state,
   testRepo:{save:async s=>({session:saved=canonical(s)}),list:async()=>[]},testMedia:media,createRefreshGuard:guardModule.createRefreshGuard,
   transcribeAnswer:async()=>{clock+=10000;return {source:'local-whisper',version:1,status:'heard',text:'Me gusta estudiar en casa.'};},
   recovery:{release:async()=>{}},clearCheckpointTimer:()=>{},checkpointCurrent:async()=>{},scheduleCheckpoint:()=>{},refreshRecoveries:async()=>{},
@@ -175,4 +179,110 @@ test('the last answer stops both devices before a blocked final checkpoint',asyn
  assert.equal(h.state.route,'complete');
  assert.equal(h.state.current.turns.length,7);
  assert.match(h.state.current.mediaIssue,/journal interruption/);
+});
+
+function localVoiceHarness(){
+ const clips=[];
+ const player=createListeningPlayer(url=>{
+   const clip={url,play(){clips.push(this);},pause(){this.stopped=true;}};
+   return clip;
+ });
+ const voice=createVoiceRouting({querySelector:selector=>selector==='meta[name="habla-voice"]'?{content:'elevenlabs-v1'}:null});
+ const h=harness({save:async s=>({session:canonical(s)}),list:async()=>[],voice,player});
+ return {...h,clips};
+}
+
+test('student audio is explicit and counts repeat and passage playback with the pinned edition',async()=>{
+ const {state,api,clips}=localVoiceHarness();
+ state.studentSite=true;
+ state.setupDisplay='audio-first';
+ state.invitedSession=domain.newSession({mode:'practice',conditions:{invited:true}});
+ await api.startSession();
+ assert.equal(state.current.conditions.voiceEdition,'elevenlabs-v1');
+ assert.equal(clips.length,0);
+ api.playStudentQuestion();
+ assert.equal(clips[0].url,'/assets/local-voice/sol-opening.mp3');
+ clips[0].onplaying();clips[0].onended();
+ api.playStudentQuestion();
+ clips[1].onplaying();clips[1].onended();
+ assert.equal(state.current.conditions.repeatCount,1);
+ await api.sendReply('unknown');
+ assert.equal(state.current.conditions.voiceEdition,'elevenlabs-v1');
+ assert.equal(clips.length,2);
+ api.handleListening('play-listening');
+ assert.equal(clips[2].url,'/assets/local-voice/listening-garden-v1.mp3');
+ clips[2].onplaying();
+ assert.equal(readyForListeningReply(state.current.currentPrompt),false);
+ clips[2].onended();
+ assert.equal(readyForListeningReply(state.current.currentPrompt),true);
+ assert.equal(state.current.currentPrompt.listeningSupport.completions,1);
+});
+
+test('studio stop settles playback and stale audio cannot unlock or expose a question',async()=>{
+ const {state,api,clips}=localVoiceHarness();
+ await api.startSession();
+ assert.equal(clips.length,0);
+ const first=api.readQuestion();
+ assert.equal(clips[0].url,'/assets/local-voice/sol-opening.mp3');
+ clips[0].onplaying();
+ const stale=clips[0].onended;
+ api.stopStudioQuestion();
+ const second=api.readQuestion(true);
+ await first;
+ assert.equal(clips[0].stopped,true);
+ stale();
+ assert.equal(state.speaking,true);
+ assert.equal(state.current.conditions.localAudioPlayed,false);
+ assert.equal(state.current.conditions.captionsRevealed,false);
+ clips[1].onplaying();clips[1].onended();
+ await second;
+ assert.equal(state.speaking,false);
+ assert.equal(state.current.conditions.localAudioPlayed,true);
+ const failed=api.readQuestion();
+ clips[2].onerror();
+ await failed;
+ assert.equal(state.current.conditions.captionsRevealed,true);
+ const leaving=api.readQuestion();
+ await api.completeConversation();
+ await leaving;
+ assert.equal(clips[3].stopped,true);
+ assert.equal(state.route,'complete');
+});
+
+test('an unversioned saved interview keeps original questions even on a local voice page',async()=>{
+ const {state,api,clips}=localVoiceHarness();
+ state.current=domain.newSession({mode:'practice',conditions:{responseMode:'recording'}});
+ state.conditions=structuredClone(state.current.conditions);
+ state.route='conversation';
+ state.studentSite=true;
+ api.playStudentQuestion();
+ assert.equal(clips[0].url,'/assets/sol-opening-v1.mp3');
+ clips[0].onplaying();clips[0].onended();
+ await api.sendReply('unknown');
+ api.handleListening('play-listening');
+ assert.equal(clips[1].url,'/assets/listening-garden-v1.mp3');
+});
+
+test('a resumed greeting uses the checkpoint voice and stops before recording can begin',async()=>{
+ const voice=createVoiceRouting({querySelector:selector=>selector==='meta[name="habla-voice"]'?{content:'elevenlabs-v1'}:null});
+ const button={isConnected:true,querySelector(){return null;},setAttribute(){}};
+ const clips=[];
+ const solPlayer=createListeningPlayer(url=>({url,play(){clips.push(this);},pause(){this.stopped=true;}}));
+ const state={studentSite:true,route:'setup',cameraReady:true};
+ const ctx=vm.createContext({state,voice,solPlayer,$:selector=>selector==='#record-consent'?{checked:true}:button,
+   micMeter:{stop(){}},recovery:{get:async()=>{throw Error('Server offline');},release:async()=>{}},
+   releaseMedia:async()=>{},openRecovery:async()=>{},notify:()=>{}});
+ vm.runInContext(`${extract('function playGreeting(','function playStudentQuestion(')}
+   ${extract('async function resumeConversation(','async function pauseCapture(')}
+   globalThis.api={playGreeting,resumeConversation};`,ctx);
+ ctx.api.playGreeting();
+ assert.equal(clips[0].url,'/assets/local-voice/sol-greeting.mp3');
+ clips[0].onplaying();clips[0].onended();
+ state.route='resume';
+ state.recoveryDraft={checkpoint:{session:{conditions:{}}}};
+ ctx.api.playGreeting();
+ assert.equal(clips[1].url,'/assets/sol-greeting-v1.mp3');
+ const resuming=ctx.api.resumeConversation();
+ assert.equal(clips[1].stopped,true);
+ await resuming;
 });

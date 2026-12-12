@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {GARDEN_COMPARISON_AUDIO,LISTENING_ACTIVITIES,emptyListeningSupport,listeningActivity,listeningAudioUrl,listeningPresentation,readyForListeningReply,validListeningSnapshot} from '../src/listening.js';
-import {gardenVoiceComparison,listeningGuide} from '../src/listening-view.js';
+import {facultyListening,gardenVoiceComparison,listeningGuide} from '../src/listening-view.js';
+import {createVoiceRouting} from '../src/student-audio.js';
 import {createListeningPlayer} from '../src/listening-player.js';
 import {newSession,respond,assessSession,finishSession,normalizeSession,exportReport} from '../src/domain.js';
 import {validateSession} from '../src/storage.js';
@@ -27,6 +28,39 @@ test('the faculty voice comparison offers two manual players and the assessment 
   assert.equal(listeningGuide(String).split('href="/?view=huerto"').length-1,1);
   assert.equal(LISTENING_ACTIVITIES.some(item=>listeningAudioUrl(item.id)===GARDEN_COMPARISON_AUDIO),false);
   assert.equal(listeningAudioUrl(garden().currentPrompt.listening.id),'/assets/listening-garden-v1.mp3');
+});
+
+test('faculty listening follows the saved edition, including older interviews and partial packs',()=>{
+  const voice=createVoiceRouting({querySelector:selector=>selector==='meta[name="habla-voice"]'?{content:'elevenlabs-v1'}:null});
+  const partial={voiceEdition:'elevenlabs-v1',voiceClips:['garden-v1']};
+  for(const listening of LISTENING_ACTIVITIES){
+    const turn={listening,listeningSupport:{...emptyListeningSupport(),starts:1,completions:1}};
+    const original=listeningAudioUrl(listening.id);
+    const local='/assets/local-voice/listening-'+listening.id+'.mp3';
+    const review=conditions=>facultyListening(turn,String,conditions,voice.url);
+    assert.ok(review(voice.forStart()).includes(`src="${local}"`));
+    assert.ok(review(undefined).includes(`src="${original}"`));
+    assert.ok(review({}).includes(`src="${original}"`));
+    assert.ok(review(partial).includes(`src="${listening.id==='garden-v1'?local:original}"`));
+    assert.doesNotMatch(review(voice.forStart()),/\bautoplay\b/);
+  }
+  assert.doesNotMatch(listeningGuide(String),/local-voice/);
+  assert.doesNotMatch(gardenVoiceComparison(String),/local-voice/);
+});
+
+test('an unavailable interview mix retains the transcript and never presents different voices as evidence',()=>{
+  const voice=createVoiceRouting({querySelector:()=>null});
+  const saved=garden();
+  saved.conditions.voiceEdition='elevenlabs-v1';
+  saved.currentPrompt.listeningSupport.starts=1;
+  const interrupted=finishSession(saved,'time-limit');
+  const markup=facultyListening(interrupted.unansweredListening,String,interrupted.conditions,voice.url);
+  assert.match(markup,/unavailable on this device/);
+  assert.doesNotMatch(markup,/<audio/);
+  assert.ok(markup.includes(listeningActivity('garden-v1').question));
+  const tampered=structuredClone(interrupted.unansweredListening);
+  tampered.listening.question='Unrelated question';
+  assert.equal(facultyListening(tampered,String,interrupted.conditions,voice.url),'');
 });
 
 test('a new recorded interview reaches all three activities, asks about the speaker’s past and ends with the future',()=>{
@@ -189,4 +223,16 @@ test('hearing the key details leads to a personal narrative with a simpler fallb
   assert.equal(past.currentPrompt.id,'past-event');
   assert.equal(spoken(past,'Ayer fui al parque porque tenía un partido.').currentPrompt.id,'listen-story');
   assert.equal(spoken(past,'No sé cómo explicarlo.').currentPrompt.id,'past-support');
+});
+
+test('the faculty guide and comparison include the current local mix without autoplay',()=>{
+  const voice=createVoiceRouting({querySelector:selector=>selector==='meta[name="habla-voice"]'?{content:'elevenlabs-v1'}:null});
+  const guide=listeningGuide(String,voice.url);
+  const page=gardenVoiceComparison(String,voice.url);
+  for(const {id} of LISTENING_ACTIVITIES)assert.ok(guide.includes('src="'+voice.url(id)+'"'));
+  assert.equal(page.match(/<audio /g).length,3);
+  for(const url of [voice.url('garden-v1'),listeningAudioUrl('garden-v1'),GARDEN_COMPARISON_AUDIO]){
+    assert.ok(page.includes('src="'+url+'"'));
+  }
+  assert.doesNotMatch(page+guide,/\bautoplay\b/);
 });

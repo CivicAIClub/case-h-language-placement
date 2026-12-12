@@ -1,8 +1,50 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {studentTextVisible, toggleStudentTranscript} from '../src/student-attempt.js';
-import {emptyListeningSupport, readyForListeningReply} from '../src/listening.js';
-import {createMicMeter} from '../src/student-audio.js';
+import {LISTENING_ACTIVITIES, listeningAudioUrl, emptyListeningSupport, readyForListeningReply} from '../src/listening.js';
+import {createMicMeter, createVoiceRouting, STUDENT_PROMPTS, solAudioUrl} from '../src/student-audio.js';
+
+function routing(edition, clips) {
+  const meta = {'meta[name="habla-voice"]':edition, 'meta[name="habla-voice-clips"]':clips};
+  return createVoiceRouting({querySelector:selector=>meta[selector] == null ? null : {content:meta[selector]}});
+}
+
+test('the local voice opt-in resolves only known Sol and listening assets', () => {
+  const local = routing('elevenlabs-v1'), original = routing();
+  const requested = local.forStart();
+  const urls = [
+    ...['greeting', ...STUDENT_PROMPTS.keys()].map(id=>[id, 'sol-' + id, solAudioUrl(id)]),
+    ...LISTENING_ACTIVITIES.map(({id})=>[id, 'listening-' + id, listeningAudioUrl(id)])
+  ];
+  assert.equal(urls.length, 16);
+  for (const [id, filename, legacy] of urls) {
+    assert.equal(local.url(id), '/assets/local-voice/' + filename + '.mp3');
+    assert.equal(original.url(id), legacy);
+    assert.equal(original.url(id, requested), legacy);
+    assert.equal(local.url(id, {}), legacy);
+    assert.equal(local.url(id, original.forStart()), legacy);
+    assert.equal(routing('unsupported').url(id), legacy);
+  }
+  assert.equal(local.url('../private'), null);
+  assert.equal(local.url('listen-garden'), null);
+});
+
+test('partial voice selection survives new clips, invitations, and sessions restored without an edition', () => {
+  const partial = routing('elevenlabs-v1', ' greeting, opening, opening, garden-v1, invalid ');
+  const full = routing('elevenlabs-v1');
+  const invitation = partial.forStart({invited:true, studentStarted:false});
+  assert.deepEqual(invitation, {voiceEdition:'elevenlabs-v1',voiceClips:['greeting','opening','garden-v1']});
+  assert.deepEqual(full.forStart(invitation), invitation);
+  assert.equal(full.url('greeting',invitation), '/assets/local-voice/sol-greeting.mp3');
+  assert.equal(full.url('future',invitation), solAudioUrl('future'));
+  assert.equal(full.url('voices-v1',invitation), listeningAudioUrl('voices-v1'));
+  assert.equal(partial.url('future',full.forStart()), solAudioUrl('future'));
+  assert.equal(routing('elevenlabs-v1','').url('opening'), solAudioUrl('opening'));
+  const legacy = full.forStart({invited:true,studentStarted:true});
+  assert.equal(full.url('greeting',legacy), solAudioUrl('greeting'));
+  assert.equal(full.bundled(legacy), false);
+  assert.equal(full.bundled({}), false);
+});
 
 test('closing a question or passage keeps its reading evidence and the answer available', () => {
   for (const passage of [false, true]) {
