@@ -5,7 +5,10 @@
 // 1440×900 and 390×844, saves a screenshot of every screen to qa/upgrade/, then checks a
 // blocked-sound start, reduced motion, and 320 px wide. Task 4 adds the About you step (with
 // its Spanish 1 note) and the kind early finish after two unfamiliar answers in a row, and the
-// teacher review that shows both. Exits 1 if a check fails.
+// teacher review that shows both. Round 2 adds the phone call: at 390×844 and 320×568, at every
+// question, the answer button and both "unfamiliar" choices must be fully on screen without
+// scrolling; and the teacher review's "Reported by the student" labels and the lower-course
+// reason rule. Exits 1 if a check fails.
 const {chromium} = require('playwright');
 const path = require('node:path');
 const base = process.argv[2] || 'http://127.0.0.1:4371';
@@ -28,6 +31,35 @@ async function openPage(browser, width, height, extra = {}) {
 
 const guideState = page => page.$eval('.call-guide', el => el.dataset.guideState);
 const questionKey = page => page.$eval('.student-interview', el => el.dataset.question || '');
+const PHONE_WIDTH = 600;
+
+// On a phone the answer button and both "unfamiliar" choices are fully inside the screen and
+// not covered, at the top of the page, at the bottom and where the page was, so a student never
+// scrolls to answer. Runs only at 600 px wide and under.
+async function controlsOnScreen(page, label) {
+  if (page.viewportSize().width > PHONE_WIDTH) return;
+  const problems = await page.evaluate(async () => {
+    const found = [], was = window.scrollY;
+    const frame = () => new Promise(resolve => requestAnimationFrame(() => resolve()));
+    for (const y of [0, document.documentElement.scrollHeight, was]) {
+      window.scrollTo(0, y);
+      await frame();
+      for (const selector of ['#send-reply', '[data-action="unknown"]', '[data-action="not-learned"]']) {
+        const el = document.querySelector(selector), box = el?.getBoundingClientRect();
+        if (!box || !box.width || !box.height) { found.push(`${selector} is not shown`); continue; }
+        if (box.top < 0 || box.left < 0 || box.bottom > innerHeight || box.right > innerWidth) {
+          found.push(`${selector} is outside the screen at scroll ${Math.round(scrollY)} (${Math.round(box.top)} to ${Math.round(box.bottom)} of ${innerHeight})`);
+          continue;
+        }
+        const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+        if (!el.contains(hit)) found.push(`${selector} is covered by ${hit?.className || hit?.tagName}`);
+      }
+    }
+    return found;
+  });
+  const size = page.viewportSize();
+  check(problems.length === 0, `${label}: at ${size.width}×${size.height} the answer button and both "unfamiliar" choices are fully on screen without scrolling${problems.length ? ': ' + problems.join('; ') : ''}`);
+}
 
 async function toConversation(page, guideId) {
   await page.goto(base + '/', {waitUntil: 'networkidle'});
@@ -78,6 +110,7 @@ async function answer(page, {shot, listenFully = false, unfamiliar = false, labe
   await page.waitForTimeout(passage ? 700 : 900);
   const asking = await guideState(page);
   check(passage ? asking === 'listening-along' : asking === 'speaking', `${label}: the guide ${passage ? 'listens along to the passage' : 'asks the question out loud'} by itself (${asking})`);
+  await controlsOnScreen(page, `${label} while the guide ${passage ? 'plays the passage' : 'asks'}`);
   if (shot) await page.screenshot({path: out(shot(passage ? 'passage' : 'asking'))});
   if (listenFully && !passage) {
     await page.waitForFunction(() => document.querySelector('#student-play')?.dataset.symbol === 'play', null, {timeout: 20000});
@@ -90,6 +123,7 @@ async function answer(page, {shot, listenFully = false, unfamiliar = false, labe
   if (passage || listenFully) {
     await page.click('#student-read');
     await page.waitForSelector('#student-question-text:not([hidden])');
+    await controlsOnScreen(page, `${label} with captions shown`);
     if (shot) await page.screenshot({path: out(shot('captions'))});
   }
   if (unfamiliar) {
@@ -101,6 +135,7 @@ async function answer(page, {shot, listenFully = false, unfamiliar = false, labe
   } else {
     if (!passage && !listenFully) await page.click('#student-read');
     await page.waitForFunction(() => { const b = document.querySelector('#send-reply'); return b && !b.disabled; }, null, {timeout: 9000});
+    await controlsOnScreen(page, `${label} when the answer button is ready`);
     await page.click('#send-reply');
   }
   return key;
@@ -369,8 +404,22 @@ async function earlyRun(browser, width, height) {
   check(/Reported by the student/.test(reported) && /Invented Day School/.test(reported), `${label}: teacher review shows About you labeled Reported by the student`);
   const highest = await page.$eval('[data-review-coursework="highestCourse"]', el => el.value);
   check(highest === 'Spanish 1', `${label}: the coursework form starts from the student's answer (${highest})`);
+  // Round 2: every field filled from About you says so beside the field, until a teacher edits it.
+  const marked = () => page.$$eval('#coursework-review .reported-tag', els => els.map(el => el.closest('label').firstChild.textContent.trim()).join(' | '));
+  const marks = await marked();
+  check(marks === 'Years studying Spanish | Highest prior course | Previous Spanish courses | Learning setting', `${label}: each field filled from About you is marked Reported by the student (${marks})`);
+  const issues = () => page.$eval('#decision-issues', el => el.textContent);
+  await page.selectOption('#placement', 'Spanish 1');
+  await page.waitForTimeout(600);
+  check(!/Record a reason/.test(await issues()), `${label}: repeating a course only the student reported needs no reason`);
   await page.selectOption('[data-review-coursework="highestCourse"]', 'Spanish 2');
   await page.waitForTimeout(800);
+  const after = await marked();
+  check(after === 'Years studying Spanish | Previous Spanish courses | Learning setting', `${label}: editing the highest course takes its mark off (${after})`);
+  check(/Record a reason/.test(await issues()), `${label}: once the teacher sets the highest course, placing lower needs a reason`);
+  await page.$eval('#coursework-review', el => el.scrollIntoView({block: 'start', behavior: 'instant'}));
+  await page.waitForTimeout(900);
+  await page.screenshot({path: out(`teacher-review-reported-edited-${width}.png`)});
   await page.reload({waitUntil: 'networkidle'});
   await page.click('.sidebar [data-route="review"]');
   await page.click(`[data-action="open-review"][data-id="${id}"]`);
@@ -389,6 +438,40 @@ async function earlyRun(browser, width, height) {
   await context.close();
 }
 
+// The phone call on the smallest screen, 320×568: every question, with the answer button and
+// both "unfamiliar" choices on screen the whole time (checked inside answer()), and pictures of
+// the first two questions as the student sees them.
+async function phoneRun(browser, width = 320, height = 568) {
+  const {context, page, problems, outside} = await openPage(browser, width, height);
+  await toConversation(page, 'rio');
+  await deviceCheck(page);
+  await startCall(page);
+  const inset = await page.evaluate(() => {
+    const guide = document.querySelector('.call-guide-tile').getBoundingClientRect(), you = document.querySelector('.call-you-tile').getBoundingClientRect();
+    return {inside: you.top >= guide.top && you.right <= guide.right + 1 && you.bottom <= guide.bottom && you.left >= guide.left, share: you.width / guide.width};
+  });
+  check(inset.inside && inset.share < 0.35, `${width}×${height}: the student's camera is a small inset in the guide tile (${Math.round(inset.share * 100)}% of its width)`);
+  let turn = 0;
+  const keys = new Set();
+  while (await page.$('.student-interview #student-play') && turn < 12) {
+    turn++;
+    const label = `${width}×${height} question ${turn}`;
+    const shot = turn <= 2 ? screen => `student-phone-${width}x${height}-q${turn}-${screen}.png` : null;
+    const key = await answer(page, {shot, label, listenFully: turn === 1});
+    keys.add(key);
+    const next = await Promise.race([
+      page.waitForSelector('.student-result', {timeout: 12000}).then(() => 'finished'),
+      page.waitForFunction(previous => { const root = document.querySelector('.student-interview'); return root && root.dataset.question !== previous; }, key, {timeout: 12000}).then(() => 'next')
+    ]);
+    if (next === 'finished') break;
+  }
+  check(keys.size === turn && turn >= 3, `${width}×${height}: went through every question once (${turn} questions)`);
+  await page.waitForSelector('.student-result h1');
+  check(problems.length === 0, `${width}×${height}: no console errors${problems.length ? ': ' + problems.join(' | ') : ''}`);
+  check(outside.length === 0, `${width}×${height}: no request outside ${origin}${outside.length ? ': ' + outside.join(' ') : ''}`);
+  await context.close();
+}
+
 // The studio overview's guide slot now holds a live Sol, at both sizes.
 async function studioRun(browser) {
   for (const [width, height] of SIZES) {
@@ -399,6 +482,7 @@ async function studioRun(browser) {
     check(slot.guide === 'sol' && /Sol/.test(slot.label), `studio ${width}: the overview shows a live Sol (${slot.guide}, ${slot.state})`);
     await page.waitForTimeout(400);
     await page.screenshot({path: out(`studio-guide-overview-${width}.png`)});
+    await page.screenshot({path: out(`studio-overview-${width}.png`), fullPage: true});
     check(problems.length === 0, `studio ${width}: no console errors${problems.length ? ': ' + problems.join(' | ') : ''}`);
     check(outside.length === 0, `studio ${width}: no request outside ${origin}${outside.length ? ': ' + outside.join(', ') : ''}`);
     await context.close();
@@ -416,9 +500,13 @@ async function studioRun(browser) {
       }
     }
     if (!only || only === 'extras') {
-      for (const run of [blockedRun, reducedRun, narrowRun, studioRun]) {
+      for (const run of [blockedRun, reducedRun, narrowRun, phoneRun, studioRun]) {
         try { await run(browser); } catch (error) { check(false, `${run.name} stopped: ${error.message.split('\n')[0]}`); }
       }
+    }
+    // ONLY=phone runs just the 320×568 call.
+    if (only === 'phone') {
+      try { await phoneRun(browser); } catch (error) { check(false, `phoneRun stopped: ${error.message.split('\n')[0]}`); }
     }
     // ONLY=task4 runs just the About you and early finish paths.
     if (!only || only === 'extras' || only === 'task4') {
