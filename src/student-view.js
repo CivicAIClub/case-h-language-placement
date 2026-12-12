@@ -15,7 +15,7 @@ function helpDialog() {
     <form method="dialog"><button class="student-close" aria-label="Close help">×</button></form>
     <h2 id="help-title">Placement help</h2>
     <h3>If you’re new to Spanish</h3><p>Use the Spanish you know. For an unfamiliar question, choose “I don’t understand” or “I haven’t learned this yet.”</p>
-    <h3>If a device won’t connect</h3><p>Allow camera and microphone access in your browser’s site settings. Close any other app using the camera, then try the device check again.</p>
+    <h3>If a device won’t connect</h3><p>Allow microphone access in your browser. If the camera is unavailable, choose “Use microphone only” on the device check. You can also try the example without recording.</p>
     <h3>If you can’t hear Sol</h3><p>Check your volume or headphones, then play the question again. You can also read the Spanish question or passage.</p>
     <h3>If you get disconnected</h3><p>Reopen or reload this tab on the same device. If a recording was saved, you can continue from the last saved point.</p>
     <form method="dialog"><button class="stu-primary">Got it</button></form></dialog>`;
@@ -43,13 +43,13 @@ export function studentWelcome(icon, invitation, publicDemo = false) {
     <p class="student-lead">${publicDemo ? 'Try a practice conversation in Spanish with Sol. Your recording and answers stay in this browser.' : 'Have a short conversation in Spanish with Sol. It helps your teacher find a class that fits what you already know.'}</p>
     <div class="welcome-facts"><span>${icon('clock')} Up to 4 minutes</span><span>${icon('mic')} Speaking and listening</span></div>
     <button class="stu-primary" data-action="start-intake">Check my devices ${icon('arrow')}</button>
-    ${publicDemo ? '<a href="/studio" class="sample-link">Explore a fictional example without recording</a>' : ''}
+    <a href="/practice.html" class="sample-link">Try an example without recording</a>
     </div><div class="sol-poster"><div class="poster-waves" aria-hidden="true"></div>
       <div class="poster-greeting" lang="es">¡Hola!</div>${sol()}
       <div class="sol-signature"><div><strong>Sol</strong><span>Your conversation partner</span></div>
       <button class="hear-sol" data-action="play-greeting" aria-label="Hear Sol’s greeting" aria-pressed="false">${soundBars}<span>Hear Sol</span></button></div></div></section>
     <section class="student-before" aria-labelledby="before-title"><h2 id="before-title">Before you begin</h2>
-      <div><details><summary>What will I need?</summary><p>Find a quiet spot with a camera, microphone and sound. You’ll check them before your conversation begins.</p></details>
+      <div><details><summary>What will I need?</summary><p>Use a microphone and headphones or speakers in a quiet spot. If your camera doesn’t work, you can use just your microphone.</p></details>
       <details><summary>What if I’m new to Spanish?</summary><p>You can start at any level. Answer in your own words, replay a question, or tell Sol you haven’t learned something yet.</p></details>
       <details><summary>Who decides my placement?</summary><p>${publicDemo ? 'This is a demonstration. For an actual placement, a Spanish teacher would review your conversation and previous coursework.' : 'A Spanish teacher reviews your recording alongside your previous coursework and chooses your course.'}</p></details></div></section>`;
 }
@@ -58,26 +58,27 @@ export function studentDeviceCheck(state, icon, resume = false) {
   const ready = state.cameraReady, consent = Boolean(state.studentConsent);
   const heading = resume ? 'Reconnect your devices' : 'Check your devices';
   const start = resume ? 'Resume conversation' : 'Start conversation';
-  return `<section class="student-step"><h1>${heading}</h1><p class="student-lead">${resume ? 'Your earlier answers are saved. Recording starts again when you choose Resume conversation.' : 'Check your picture and sound. The four-minute timer starts when you begin the conversation.'}</p>
-    <div class="device-grid"><div class="device-picture"><video id="camera-preview" muted autoplay playsinline aria-label="Your camera preview"></video>
-      ${ready ? '' : `<div class="camera-placeholder">${icon('camera')}<strong>Camera preview</strong><span>Your picture will appear here.</span></div>`}
-      <span class="camera-caption"><i class="${ready ? 'ready' : ''}"></i>${ready ? 'Camera on · preview only' : 'Camera off'}</span></div>
-    <div class="device-controls"><h2>Camera and microphone</h2><p>Allow both devices in your browser, then say a few words to check your microphone.</p>
-      <button class="stu-secondary" data-action="enable-media">${icon('camera')}${ready ? 'Reconnect devices' : 'Connect my devices'}</button>
+  return `<section class="student-step"><h1>${heading}</h1><p class="student-lead">${resume ? 'Your earlier answers are saved. Recording starts again when you choose Resume conversation.' : 'Check your sound and camera. You have four minutes of conversation time once you start.'}</p>
+    <div class="device-grid"><div class="device-picture">${state.audioOnly ? '' : '<video id="camera-preview" muted autoplay playsinline aria-label="Your camera preview"></video>'}
+      ${state.audioOnly ? `<div class="camera-placeholder">${icon('mic')}<strong>Microphone only</strong><span>Your camera is off.</span></div>` : ready ? '' : `<div class="camera-placeholder">${icon('camera')}<strong>Camera preview</strong><span>Your picture will appear here.</span></div>`}
+      <span class="camera-caption"><i class="${ready ? 'ready' : ''}"></i>${ready ? state.audioOnly ? 'Microphone on · preview only' : 'Camera on · preview only' : 'Camera off'}</span></div>
+    <div class="device-controls"><h2>Camera and microphone</h2><p>Connect your devices, then say a few words. If your camera isn’t working, choose microphone only.</p>
+      <div class="device-options"><button class="stu-secondary" data-action="enable-media">${icon('camera')}${ready && !state.audioOnly ? 'Reconnect devices' : 'Connect my devices'}</button>
+      <button class="stu-link" data-action="enable-audio">${ready && state.audioOnly ? 'Reconnect microphone' : 'Use microphone only'}</button></div>
       ${ready ? `<div class="level-check"><span id="student-mic-meter" aria-hidden="true"><i></i></span><span id="mic-feedback" role="status"></span></div>` : ''}
-      ${state.mediaError ? `<p class="stu-warning" role="alert">${escape(state.mediaError)}</p>` : ''}
+      ${state.mediaError ? `<p class="stu-warning" role="alert">${escape(state.mediaError)} <a href="/practice.html">Try the example without recording</a></p>` : ''}
       <div class="device-speaker"><h3>Speaker check</h3><button class="stu-link" data-action="play-greeting" aria-pressed="false">${icon('sound')}<span>Play a greeting</span></button></div></div></div>
-    <div class="record-permission"><label><input type="checkbox" id="record-consent" ${consent ? 'checked' : ''}><span>${state.publicDemo ? 'I agree to save this practice recording in my browser.' : 'I agree to have my conversation recorded for faculty review.'}</span></label>
-    <p>${state.publicDemo ? 'Only a consenting adult should record this demo. Use fictional answers. You can review your recording in the studio on this browser.' : 'For this local walkthrough, only a consenting adult should record. Video, audio and speech processing stay on this computer.'}</p></div>
+    <div class="record-permission"><label><input type="checkbox" id="record-consent" ${consent ? 'checked' : ''}><span>I agree to record ${state.audioOnly ? 'my voice only' : 'my voice and video'} for this practice interview.</span></label>
+    <p>Adults only. Use fictional answers. Anyone with access to the studio ${state.publicDemo ? 'in this browser' : 'on this computer'} can review or delete this recording. Nothing goes to the school.</p></div>
     ${state.storageWarning || state.recordingWarning ? `<p class="stu-warning" role="status">${escape(state.storageWarning || state.recordingWarning)}</p>` : ''}
     ${state.serviceReady ? '' : '<button class="stu-secondary" data-action="student-reconnect">Check connection</button>'}
     <div class="step-actions"><button class="stu-primary" data-action="${resume ? 'begin-resume' : 'begin-session'}" ${ready && consent && state.serviceReady ? '' : 'disabled'}>${start} ${icon('arrow')}</button>
     <button class="stu-link" data-action="${resume ? 'open-recovery' : 'nav'}" ${resume ? 'data-id="'+escape(state.recoveryId)+'"' : 'data-route="intake"'}>${resume ? 'Back to saved conversation' : 'Back to welcome'}</button></div></section>`;
 }
 
-export function studentConversation(publicDemo = false) {
+export function studentConversation(publicDemo = false, audioOnly = false) {
   return `<section class="student-interview"><div class="interview-heading"><div><h1>Conversation with Sol</h1></div>
-    <div class="interview-time"><i class="live-dot"></i> Recording <span aria-hidden="true">/</span> <span id="elapsed"></span></div></div>
+    <div class="interview-time"><i class="live-dot"></i> Recording${audioOnly ? ' audio' : ''} <span aria-hidden="true">/</span> <span id="elapsed"></span></div></div>
     <div class="student-stage"><div class="question-area"><div class="question-turn" id="question-number"></div>
       <h2 id="student-prompt-title" tabindex="-1" aria-describedby="question-number"></h2>
       <p class="question-instruction"></p>
@@ -86,12 +87,12 @@ export function studentConversation(publicDemo = false) {
       <div id="student-question-text" class="student-caption" hidden></div>
       <button class="stu-link hearing-issue" data-action="audio-issue" hidden>I can’t hear the passage</button>
       </div><div class="sol-on-call">${sol()}<div class="sol-tag">${soundBars}<span>Sol</span></div>
-      <video id="camera-preview" muted playsinline autoplay aria-label="Your camera preview"></video></div></div>
+      ${audioOnly ? '' : '<video id="camera-preview" muted playsinline autoplay aria-label="Your camera preview"></video>'}</div></div>
     <div class="student-answer"><div><h3>Your answer</h3><p id="answer-guidance" role="status"></p></div>
       <button class="stu-primary" id="send-reply" data-action="send-reply" aria-describedby="answer-guidance"><span aria-hidden="true"></span><span></span></button></div>
     <div class="skip-answer"><span>If this is unfamiliar</span><button class="stu-link" data-action="unknown">I don’t understand</button><button class="stu-link" data-action="not-learned">I haven’t learned this yet</button></div>
-    <div class="interview-foot"><span id="recording-durability"></span><button class="stu-link" data-action="student-finish">Finish early</button></div></section>
-    <dialog id="finish-dialog" class="student-dialog" aria-labelledby="end-title"><h2 id="end-title">Finish your conversation?</h2><p>Your camera and microphone will stop. ${publicDemo ? 'Your practice answers will be saved in this browser.' : 'The answers recorded so far will be saved for faculty review.'}</p>
+    <div class="interview-foot"><span id="recording-durability"></span><span id="save-alert" role="alert" hidden></span><button class="stu-link" data-action="student-finish">Finish early</button></div></section>
+    <dialog id="finish-dialog" class="student-dialog" aria-labelledby="end-title"><h2 id="end-title">Finish your conversation?</h2><p>Recording will stop. <span id="unfinished-answer" hidden>Your current answer will stay on the recording but won’t be submitted as a separate answer. Choose Keep going to submit it first.</span> ${publicDemo ? 'Your practice answers will be saved in this browser.' : 'The answers recorded so far will be saved for faculty review.'}</p>
     <div class="step-actions"><button class="stu-primary" data-action="student-submit">Finish and submit</button><form method="dialog"><button class="stu-secondary" autofocus>Keep talking</button></form></div></dialog>`;
 }
 
@@ -182,7 +183,7 @@ export function studentComplete(state, icon, confirmed, recoveryPending) {
   return `<section class="student-result"><div class="result-icon ${pending ? 'pending' : ''}">${icon(pending ? 'clock' : receipt.status === 'submitted' ? 'check' : 'info')}</div>
     <h1>${receipt.title}</h1><p class="student-lead">${receipt.message}</p>
     ${!pending ? `<dl class="receipt-line"><div><dt>Placement reference</dt><dd>${escape(referenceFor(s.id))}</dd></div><div><dt>Answers saved</dt><dd>${s.turns.length}</dd></div></dl>
-    <p>${state.publicDemo ? '<a href="/studio">Open the studio to review this practice attempt</a>' : 'Your teacher will consider your conversation and your prior coursework. Your course is decided after that review.'}</p>
+    <p>${state.publicDemo ? `<a href="/studio?reference=${escape(referenceFor(s.id))}">Review or delete this practice recording in the studio</a>` : 'A teacher can review this practice conversation with your prior coursework in the studio on this computer. No school placement has been submitted.'}</p>
     ${state.invitationId ? '' : '<button class="stu-secondary" data-action="student-new">Return to welcome</button>'}` : '<button class="stu-primary" data-action="student-retry-save">Check saved recording</button>'}</section>`;
 }
 

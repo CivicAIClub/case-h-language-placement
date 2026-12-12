@@ -4,6 +4,8 @@ import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
 import {readyForListeningReply} from '../src/listening.js';
 import {unavailableSpeech} from '../src/spoken-evidence.js';
+import {MAX_SPEECH_WAIT_MS, MAX_RECORDING_MS} from '../src/recording-time.js';
+import {STUDENT_ENTRY,referenceFor} from '../src/student-attempt.js';
 import * as domain from '../src/domain.js';
 const source=await readFile(new URL('../src/app.js',import.meta.url),'utf8');
 const guardModule=await import('../src/refresh-guard.js').catch(()=>({}));
@@ -18,14 +20,15 @@ const code=[
  extract('async function sendReply(','async function completeConversation('),
  extract('async function completeConversation(','function downloadText(')
 ].join('\n');
-function harness({save,list,transcribe}){
+function harness({save,list,transcribe,checkpoint=async()=>{}}){
  let tick,clock=0,stops=0;
  const state={route:'setup',mode:'practice',selected:'maya',setupName:'Invented QA',setupCoursework:{years:2,priorCourses:'Spanish 2',highestCourse:'Spanish 2',learningSetting:'Classroom',transcriptSummary:'Invented'},setupDisplay:'text',setupMinutes:'3',sessions:[],serviceReady:true,conditions:{},voiceOn:false};
  const media={recording:false,start(){},async stop(){stops++;return null;}};
- const ctx=vm.createContext({...domain,readyForListeningReply,unavailableSpeech,transcribeAnswer:transcribe,AbortController,listeningPlayer:{stop(){}},structuredClone,console,testState:state,testRepo:{save,list},testMedia:media,createRefreshGuard:guardModule.createRefreshGuard,
-  recovery:{release:async()=>{}},clearCheckpointTimer:()=>{},checkpointCurrent:async()=>{},scheduleCheckpoint:()=>{},refreshRecoveries:async()=>{},performance:{now:()=>clock},setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{},clearTimeout:()=>{},cancelSpeech:()=>{},releaseMedia:async()=>{},render:()=>{},announce:()=>{},notify:()=>{},speakSpanish:async()=>({spoken:false,reason:'No local voice'}),scenario:()=>({name:'Invented'}),minsec:()=>'',emptyCoursework:()=>({}),$:()=>null,confirm:()=>true,window:{scrollTo(){}}});
- vm.runInContext(`const state=testState,repo=testRepo,media=testMedia;const revisions=new Map(),confirmedSessions=new Map();let saveTail=Promise.resolve(),checkpointTimer;const refreshGuard=createRefreshGuard?.({settle:()=>saveTail,load:()=>repo.list()});${code};globalThis.api={state,saveSession,refreshSessions,navigate,startSession,sendReply,completeConversation,readQuestion};`,ctx);
- return {api:ctx.api,state,media,deadline(){clock=180001;return tick();},stops:()=>stops};
+ const ctx=vm.createContext({...domain,MAX_SPEECH_WAIT_MS,MAX_RECORDING_MS,readyForListeningReply,unavailableSpeech,transcribeAnswer:transcribe,AbortController,listeningPlayer:{stop(){}},structuredClone,console,testState:state,testRepo:{save,list},STUDENT_ENTRY,referenceFor,
+  solPlayer:{stop(){}},micMeter:{stop(){}},sessionStorage:{setItem(){}},STUDENT_ATTEMPT_KEY:'synthetic',testMedia:media,createRefreshGuard:guardModule.createRefreshGuard,
+  recovery:{release:async()=>{}},clearCheckpointTimer:()=>{},checkpointCurrent:checkpoint,scheduleCheckpoint:()=>{},refreshRecoveries:async()=>{},performance:{now:()=>clock},setInterval:fn=>{tick=fn;return 1;},clearInterval:()=>{},clearTimeout:()=>{},cancelSpeech:()=>{},releaseMedia:async()=>{},render:()=>{},announce:()=>{},notify:()=>{},speakSpanish:async()=>({spoken:false,reason:'No local voice'}),scenario:()=>({name:'Invented'}),minsec:()=>'',emptyCoursework:()=>({}),$:()=>null,confirm:()=>true,window:{scrollTo(){}}});
+ vm.runInContext(`const state=testState,repo=testRepo,media=testMedia;const revisions=new Map(),confirmedSessions=new Map();let saveTail=Promise.resolve(),checkpointTimer;const refreshGuard=createRefreshGuard?.({settle:()=>saveTail,load:()=>repo.list()});${code};globalThis.api={state,refreshGuard,saveSession,refreshSessions,navigate,startSession,sendReply,completeConversation,readQuestion};`,ctx);
+ return {api:ctx.api,state,media,deadline(now=180001){clock=now;return tick();},stops:()=>stops};
 }
 const canonical=s=>({...structuredClone(s),revision:(s.revision||0)+1});
 test('an observation queued during a final decision preserves the confirmed course and the later edit',async()=>{
@@ -74,7 +77,8 @@ test('a spoken answer submitted before the deadline survives pending inference a
  h.state.answerCapture={finish:async()=>new Blob(),cancel(){}};
  const reply=h.api.sendReply('send');await Promise.resolve();
  assert.equal(h.state.pendingSpeech.session.turns.length,1);
- h.deadline();await new Promise(resolve=>setImmediate(resolve));
+ h.deadline();assert.equal(h.stops(),0,'a pending request receives the same allowance as a completed one');
+ h.deadline(204001);await new Promise(resolve=>setImmediate(resolve));
  assert.equal(h.stops(),1);assert.equal(saved.reason,'time-limit');assert.equal(saved.turns.length,1);
  release({source:'local-whisper',version:1,status:'heard',text:'Late transcript.'});await reply;
  assert.equal(h.state.current.turns.length,1);assert.equal(h.state.current.turns[0].speech.status,'unavailable');
@@ -114,7 +118,7 @@ test('completed local transcription refunds its wait time without shifting recor
  let clock=0,saved,tick;
  const state={route:'setup',mode:'practice',selected:'maya',setupName:'Invented QA',setupDisplay:'text',setupMinutes:'3',sessions:[],serviceReady:true,conditions:{},voiceOn:false};
  const media={recording:true,start(){},async stop(){return null;}};
- const ctx=vm.createContext({...domain,readyForListeningReply,unavailableSpeech,AbortController,listeningPlayer:{stop(){}},structuredClone,console,testState:state,
+ const ctx=vm.createContext({...domain,MAX_SPEECH_WAIT_MS,MAX_RECORDING_MS,readyForListeningReply,unavailableSpeech,AbortController,listeningPlayer:{stop(){}},structuredClone,console,testState:state,
   testRepo:{save:async s=>({session:saved=canonical(s)}),list:async()=>[]},testMedia:media,createRefreshGuard:guardModule.createRefreshGuard,
   transcribeAnswer:async()=>{clock+=10000;return {source:'local-whisper',version:1,status:'heard',text:'Me gusta estudiar en casa.'};},
   recovery:{release:async()=>{}},clearCheckpointTimer:()=>{},checkpointCurrent:async()=>{},scheduleCheckpoint:()=>{},refreshRecoveries:async()=>{},
@@ -131,4 +135,44 @@ test('completed local transcription refunds its wait time without shifting recor
  assert.equal(state.current.complete,false,'refunded transcription wait keeps active conversation time under the 3-minute cap');
  clock=190001;tick();
  assert.equal(state.current.complete,true,'cap still triggers once active time reaches 3 minutes');
+});
+
+test('retry after a rejected first save cannot leave a phantom pending receipt',async()=>{
+ let attempts=0;
+ const h=harness({list:async()=>[],save:async s=>{
+   if(++attempts===1)throw new Error('Simulated unavailable storage');
+   return {session:canonical(s)};
+ }});
+ h.state.studentSite=true;
+ await h.api.startSession();
+ assert.equal(h.state.route,'setup');
+ assert.equal(h.state.sessions.length,0);
+ assert.equal(h.api.refreshGuard.dirty,false);
+ await h.api.startSession();
+ await h.api.completeConversation();
+ assert.equal(h.state.sessions.length,1);
+ assert.equal(h.api.refreshGuard.isDirty(h.state.current.id),false);
+ assert.equal(h.state.storageWarning,'');
+});
+
+test('the last answer stops both devices before a blocked final checkpoint',async()=>{
+ let unlock,disposed=false,checkpoints=0;
+ const wait=new Promise(resolve=>{unlock=resolve;});
+ const h=harness({save:async s=>({session:canonical(s)}),list:async()=>[],
+   checkpoint:async()=>{checkpoints++;await wait;throw new Error('Simulated journal interruption');}});
+ await h.api.startSession();
+ h.state.studentSite=true;h.state.current.conditions.responseMode='recording';
+ while(h.state.current.turns.length<6)h.state.current=domain.respond(h.state.current,{kind:'recorded'});
+ h.media.recording=true;h.media.dispose=()=>{disposed=true;};
+ h.state.journalActive=true;
+ const saving=h.api.sendReply('send');
+ await Promise.resolve();
+ assert.equal(checkpoints,1);
+ assert.equal(h.stops(),1);
+ assert.equal(disposed,true);
+ assert.equal(h.state.route,'saving');
+ unlock();await saving;
+ assert.equal(h.state.route,'complete');
+ assert.equal(h.state.current.turns.length,7);
+ assert.match(h.state.current.mediaIssue,/journal interruption/);
 });

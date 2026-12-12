@@ -241,3 +241,19 @@ html.student-placement {scroll-behavior:auto}
 @media(max-width:355px){.placement-progress li+li:before{display:none}.placement-progress li{gap:3px}.school-id{gap:9px}.school-unit{padding-left:9px}.welcome-facts{gap:5px}.welcome-copy{padding:22px 16px}}
 @media(prefers-reduced-motion:reduce){.student-site *,.student-site *:before,.student-site *:after{animation:none!important;transition:none!important}}
 .welcome-copy .invited-name {margin-bottom:8px;font-weight:600;color:var(--berry)}
+
+.device-options {display:flex;align-items:center;flex-wrap:wrap;gap:6px 18px}
+#save-alert {color:#94351e;max-width:46ch;font-weight:600}
+.interview-foot #recording-durability[hidden],.interview-foot #save-alert[hidden] {display:none}
+.stu-warning a {color:inherit;text-decoration:underline}
+@media (max-width: 600px) {
+  .camera-placeholder {bottom:32px}
+  .camera-caption {bottom:9px}
+}
+@media (max-width: 375px) {
+  .sol-poster {padding-left:8%}
+  .sol-poster>.sol-portrait {width:94px;margin-top:10px}
+  .sol-signature {max-width:48%;right:4%}
+  .placement-progress li {flex-direction:column;gap:5px}
+  .placement-progress li+li:before {display:none}
+}

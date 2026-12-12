@@ -13,7 +13,7 @@ if ((await readdir(output)).some(name => name !== '.vercel')) throw new Error('C
 
 // Start with the two browser entry points. Publish only their ES modules, authored audio
 // and review packet. Server files, local-data, private notes and test artifacts stay out.
-const modules = new Set(['src/app.js', 'src/faculty-review-entry.js', 'src/answer-processor.js']);
+const modules = new Set(['src/app.js', 'src/practice.js', 'src/faculty-review-entry.js', 'src/answer-processor.js']);
 for (const filename of modules) {
   const source = await readFile(path.join(root, filename), 'utf8');
   for (const match of source.matchAll(/^import\s+[^;]*?\s+from\s+['"](\.\/[^'"]+\.js)['"]/gm)) {
@@ -27,7 +27,7 @@ const media = [
   ...LISTENING_ACTIVITIES.map(activity => listeningAudioUrl(activity.id)),
   ...FACULTY_CASES.map(item => facultyAudioPath(item.id)), GARDEN_COMPARISON_AUDIO
 ];
-const files = ['student.css','styles.css','faculty-review.html','faculty-review.css','exports/pablo-placement-review.html',
+const files = ['student.css','styles.css','practice.html','practice.css','faculty-review.html','faculty-review.css','exports/pablo-placement-review.html',
   ...modules, ...media.map(url => url.slice(1))];
 for (const filename of files) {
   const target = path.join(output, filename);

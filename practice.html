@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en" class="student-placement">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf9f6">
+  <title>Practice with Sol | Pomfret World Languages</title>
+  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/student.css">
+  <link rel="stylesheet" href="/practice.css">
+  <script type="module" src="/src/practice.js"></script>
+</head>
+<body class="student-site practice">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="school-header"><div class="school-header-inner">
+    <div class="school-id"><span class="school-wordmark">Pomfret</span><span class="school-unit">World Languages</span></div>
+    <a href="/" class="stu-link">Back to placement</a>
+  </div></header>
+  <main id="main" tabindex="-1">
+    <noscript>Enable JavaScript to try the sample conversation.</noscript>
+    <section id="walkthrough" class="student-interview">
+      <h1>Practice with Sol</h1>
+      <p class="student-lead">Choose what Maya, a fictional student, says in a three-question conversation. Your first choice changes Sol’s next question.</p>
+      <div class="student-stage">
+        <div class="question-area">
+          <div class="question-turn" id="step"></div>
+          <h2 id="topic" tabindex="-1" aria-describedby="step"></h2>
+          <p id="cue"></p>
+          <div class="student-play-actions">
+            <button class="stu-audio" id="play" type="button">
+              <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M6 3v18l15-9Z"/></svg>
+              <span>Play question</span>
+            </button>
+            <button class="stu-link" id="read" type="button" aria-expanded="false" aria-controls="script">Read question</button>
+          </div>
+          <div id="script" class="student-caption" lang="es" hidden></div>
+        </div>
+        <div class="sol-on-call" aria-hidden="true">
+          <span class="sol-portrait"><span class="sol-rays"></span><span class="sol-face"><i></i><i></i><b></b></span></span>
+          <div class="sol-tag"><span class="sound-bars"><i></i><i></i><i></i><i></i><i></i></span> Sol</div>
+        </div>
+      </div>
+      <section class="practice-replies" aria-labelledby="reply-title">
+        <h3 id="reply-title">What does Maya say?</h3>
+        <p id="guidance" role="status"></p>
+        <div id="choices" hidden></div>
+      </section>
+      <footer class="interview-foot">
+        <span>Practice only. Your camera and microphone stay off. Nothing is saved or scored.</span>
+        <a href="/practice.html" class="stu-link">Start over</a>
+      </footer>
+    </section>
+    <section id="finish" class="student-result" hidden>
+      <h1 tabindex="-1">Practice complete</h1>
+      <p class="student-lead" id="recap"></p>
+      <p>During placement, you’ll answer out loud in your own words. A Spanish teacher reviews your conversation and previous coursework.</p>
+      <p>This practice was private. Nothing was recorded, saved or submitted.</p>
+      <div class="step-actions">
+        <a class="stu-primary" href="/">Back to placement</a>
+        <a class="stu-secondary" href="/practice.html">Try another path</a>
+      </div>
+      <a class="stu-link" href="/faculty-review.html">Explore fictional examples for faculty</a>
+    </section>
+  </main>
+</body>
+</html>

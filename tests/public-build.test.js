@@ -17,7 +17,7 @@ test('the public site contains authored demo files and uses browser-only storage
   const html = await readFile(path.join(dir, 'index.html'), 'utf8');
   assert.match(html, /name="placement-storage" content="browser"/);
   assert.doesNotMatch(await readFile(new URL('../index.html', import.meta.url), 'utf8'), /placement-storage/);
-  assert.deepEqual((await readdir(dir)).sort(), ['assets','exports','faculty-review.css','faculty-review.html','index.html','src','student.css','styles.css','vercel.json']);
+  assert.deepEqual((await readdir(dir)).sort(), ['assets','exports','faculty-review.css','faculty-review.html','index.html','practice.css','practice.html','src','student.css','styles.css','vercel.json']);
   assert.deepEqual(await readdir(path.join(dir, 'exports')), ['pablo-placement-review.html']);
   assert.ok((await readdir(path.join(dir, 'assets'))).every(name => /^(faculty-case-|sol-|listening-)[a-z0-9-]+\.mp3$/.test(name)));
   const site = JSON.parse(await readFile(path.join(dir, 'vercel.json'), 'utf8'));

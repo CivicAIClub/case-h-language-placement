@@ -12,7 +12,7 @@ import {isStudentId} from './src/student-attempt.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const listeningPaths=new Set([...LISTENING_ACTIVITIES.map(activity=>listeningAudioUrl(activity.id)),GARDEN_COMPARISON_AUDIO,...FACULTY_CASES.map(c=>facultyAudioPath(c.id)),...['greeting',...STUDENT_PROMPTS.keys()].map(solAudioUrl)]);
-const facultyFiles=new Set(['/faculty-review.html','/faculty-review.css','/exports/pablo-placement-review.html']);
+const facultyFiles=new Set(['/practice.html','/practice.css','/faculty-review.html','/faculty-review.css','/exports/pablo-placement-review.html']);
 const JSON_LIMIT = 1024 * 1024;
 const mime = {'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.svg':'image/svg+xml','.woff2':'font/woff2'};
 
