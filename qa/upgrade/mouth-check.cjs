@@ -2,7 +2,7 @@
 //   node qa/upgrade/mouth-check.cjs [http://127.0.0.1:4371]
 // Uses the Playwright and Chromium that are installed on the machine (not a project dependency).
 //
-// 1. Finds the phone call size: the guide tile on the conversation screen at 390×844.
+// 1. Finds the phone call size: the guide's drawing on the conversation screen at 390×844.
 // 2. For each guide, draws all eight mouth drawings (closed plus the seven speaking shapes)
 //    at that size, one CSS pixel per screen pixel, and compares every pair. Two drawings
 //    "differ" at a pixel when any colour channel changes by more than PIXEL_STEP. It fails
@@ -51,7 +51,8 @@ async function phoneTile(browser) {
     await page.check('#record-consent');
     await page.click('[data-action="begin-session"]');
     await page.waitForSelector('.call-guide .guide-art', {timeout: 8000});
-    const box = await page.$eval('.call-guide', el => { const r = el.getBoundingClientRect(); return {width: Math.round(r.width), height: Math.round(r.height)}; });
+    // The guide's drawing itself, in case the layout ever makes it smaller than its tile.
+    const box = await page.$eval('.call-guide .guide-art', el => { const r = el.getBoundingClientRect(); return {width: Math.round(r.width), height: Math.round(r.height)}; });
     return {...box, measured: true};
   } catch (error) {
     console.log(`NOTE could not reach the conversation screen (${error.message.split('\n')[0]}); using the round 1 tile size.`);
