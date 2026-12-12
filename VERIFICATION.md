@@ -1,4 +1,12 @@
-# December 12, 2026 | Student, recovery and faculty checks
+# December 12, 2026 | Local conversation update
+
+- Both local copies passed 377 tests and all 22 synthetic benchmark cases. Their static bundles matched. A muted browser completed both practice branches and the manual, seven-question interview using a local copy of the static build.
+- Muted Chrome used simulated microphone-only and camera sessions. The full interview tests used scripted transcripts and saved nine answers, including two different follow-ups. A teacher could open the recording after a reload. Silence did not send a reply. Both renewed speech and **Keep talking** cancelled a countdown. Manual submission, replay, passing and recovery remained available.
+- A separate check fed a fictional Spanish recording into the microphone stream and used the installed Whisper model. It recognized “Me gusta jugar al fútbol.” Sol asked about companions and location. The time display stayed at 4:00 during the opening. Reloading and reconnecting preserved the next question, listening time and processing allowance. The final receipt referred to a recording with two clips.
+- Tested brief speech, a blocked audio request, unavailable audio processing and a stopped countdown at narrow mobile widths. Simulated deadline tests covered a final answer, quiet input and an intentional early finish. Browser checks used temporary storage and blocked external requests.
+- This is a local trial. A synthetic voice cannot validate recognition across accents or room noise. Test the pause length and replay allowance with consenting adults. Faculty still need to judge prompt difficulty and placement. No school account, student data, remote model or public release was involved.
+
+## Earlier on December 12 | Student, recovery and faculty checks
 
 The [Case H audit](CASE_H_AUDIT.md) explains the current review limits, pilot prerequisites and remaining questions.
 

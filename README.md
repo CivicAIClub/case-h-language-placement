@@ -76,6 +76,17 @@ Local recordings and demonstration sessions are written to gitignored `local-dat
 
 Use the placement reference on the receipt to find the matching interview in Teacher review. The [December 12 audit](CASE_H_AUDIT.md) covers the device and recovery checks, evaluation limits and remaining pilot decisions.
 
+### Hands-free interview on this computer
+
+Use a consenting adult and fictional answers. Open the student page and choose **Check my devices**. Connect the microphone, select **Use hands-free mode**, agree to recording and start. Leave the box clear to use buttons throughout. Headphones help keep Sol’s voice out of the microphone.
+
+- Wait for **Your turn**. After sustained sound followed by about 1.7 seconds of quiet, a 2.5-second countdown appears. Speak again or select **Keep talking** to cancel. Silence alone never sends a reply. Background voices can sound like an answer, so switch to manual controls in a noisy room.
+- Sol can ask up to two additional recorded questions across the seven core prompts. Local Whisper and Spanish phrase checks guide the choice. An uncertain transcript or a missing model keeps the core sequence. The recording remains available to the teacher.
+- Students have four minutes to think and answer. Playback can pause that clock for up to 150 seconds across the interview, including replays. Local transcription can pause it for up to 24 seconds per reply and 60 seconds overall. Recording stops by 7 minutes 30 seconds. The 45-second limit on a single recognition sample does not end the continuous recording.
+- After an interruption, resume on the same device and choose hands-free again if desired. The timer and saved replies carry over. The browser-only demo and earlier interviews retain their original flow.
+
+The pause lengths and follow-up rules are local trial settings. Check both with faculty and adult volunteers before a pilot.
+
 ### Optional local Spanish voices
 
 The local server looks in `local-data/voices/elevenlabs-v1/` for a greeting and twelve questions named `sol-<prompt-id>.mp3` (use `greeting` for the welcome), plus `listening-garden-v1.mp3`, `listening-bread-v1.mp3` and `listening-voices-v1.mp3`. Each passage includes its final question. Use only the original fictional scripts and keep the files private. No student answers go to a voice service. The site works with its bundled recordings when the optional files are absent.

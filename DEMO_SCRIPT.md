@@ -4,15 +4,17 @@
 
 For a quiet walkthrough, choose [Try an example without recording](http://127.0.0.1:4371/practice.html). Select **Read question** and choose one of Maya’s replies. Do the same for the follow-up and the garden passage. Start over and try the other reply. The second question changes. This exercise creates no interview or score.
 
-Open the [student placement website](http://127.0.0.1:4371/) on this computer. Choose **Check my devices**. Connect the camera and microphone or choose **Use microphone only**. Check the input meter. Changing modes clears the recording agreement. **Play a greeting** checks the speakers on request. For this walkthrough a consenting adult can agree to record and select **Start conversation**.
+Open the [student placement website](http://127.0.0.1:4371/) on this computer. Choose **Check my devices**. Connect the camera and microphone or choose **Use microphone only**. Check the input meter. For automatic playback and turn-taking, select **Use hands-free mode** before starting. Leave it off for manual controls. Changing modes clears the recording agreement. **Play a greeting** checks the speakers on request. For this walkthrough a consenting adult can agree to record and select **Start conversation**.
 
 To walk through a named invitation, first open the [faculty studio](http://127.0.0.1:4371/studio). Expand **Create a student invitation**, enter an invented name and an optional prior course, then choose **Create placement link**. Open the student invitation at the top of that learner’s faculty record. The student sees their first name. Their coursework stays with the reviewer.
 
 ## 2. Take the placement test
 
-Play Sol’s question or choose **Read question**. Choose **Start my answer**, speak in Spanish, then **Submit my answer**. An opening about a hobby can lead to *El huerto*. Listen for the meeting place and what Luz should bring. Sol can replay the recording, show the original Spanish, or accept that you haven’t learned something yet. If offline recognition is unavailable, the recording still captures the answer.
+In hands-free mode, use headphones and wait for **Your turn**. Try “Me gusta jugar al fútbol.” Pause until the countdown appears. Select **Keep talking** and finish the thought. With a reliable transcript and time available, Sol can ask who is there and where it happens. After that answer the interview returns to *El huerto*. Switch off **Hands-free** to try the buttons. The teacher can see why Sol chose a follow-up.
 
-The interview finishes when its questions are done or four minutes have elapsed. **Finish early** asks for confirmation. The receipt shows the placement reference and the number of saved answers. Reloading the same tab brings the receipt back. In an interrupted interview, the student can reconnect to their saved question. Their devices stay off until they choose to resume.
+In manual mode, play Sol’s question or choose **Read question**. Choose **Start my answer**, speak in Spanish, then **Submit my answer**. An opening about a hobby can lead to *El huerto*. Listen for the meeting place and what Luz should bring. Sol can replay the recording, show the original Spanish, or accept that you haven’t learned something yet. If offline recognition is unavailable, the recording still captures the answer.
+
+The local interview finishes after its questions or four minutes of thinking and answering. The clock pauses for up to 150 seconds of playback and 60 seconds of local recognition. The recording can last up to seven and a half minutes. **Finish early** asks for confirmation. The receipt shows the placement reference and the number of saved answers. Reloading the same tab brings the receipt back. In an interrupted interview, the student can reconnect to their saved question. Their devices stay off until they choose to resume.
 
 ## 3. See what arrives for faculty
 
